@@ -1,0 +1,2782 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>In-Prompt-u</title>
+  <style>
+    :root {
+      --bg: #1a1026;
+      --bg2: #2b1740;
+      --panel: #ffffff;
+      --panel2: #f4f0ff;
+      --text: #1a1026;
+      --muted: #6b5a8e;
+      --accent: #ff4fd8;
+      --accent2: #00e5ff;
+      --accent3: #ffe14f;
+      --accent4: #7cff6b;
+      --danger: #ff3b3b;
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Comic Sans MS", "Trebuchet MS", sans-serif;
+      color: var(--text);
+      background: linear-gradient(180deg, var(--bg), var(--bg2));
+      background-attachment: fixed;
+      overflow-x: hidden;
+    }
+    .animated-bg {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: -1;
+      overflow: hidden;
+    }
+    .blob {
+      position: absolute;
+      width: 320px;
+      height: 320px;
+      border-radius: 50%;
+      opacity: 0.25;
+      filter: blur(40px);
+      animation: float 12s infinite ease-in-out;
+    }
+    .blob:nth-child(1) { background: var(--accent); top: 10%; left: 10%; }
+    .blob:nth-child(2) { background: var(--accent2); top: 60%; left: 70%; }
+    .blob:nth-child(3) { background: var(--accent3); top: 30%; left: 50%; }
+    @keyframes float {
+      0%, 100% { transform: translate(0, 0); }
+      50% { transform: translate(40px, -40px); }
+    }
+    @keyframes pop {
+      from { transform: scale(0.94); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+    @keyframes sparkle-fly {
+      to {
+        transform: translate(var(--tx), var(--ty)) scale(0.2);
+        opacity: 0;
+      }
+    }
+    .sparkle {
+      position: fixed;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--accent3);
+      border: 2px solid #000;
+      z-index: 20;
+      pointer-events: none;
+      animation: sparkle-fly 0.95s ease-out forwards;
+    }
+    .app {
+      min-height: 100vh;
+      position: relative;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 24px;
+      z-index: 1;
+    }
+    .hero {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      align-items: end;
+      margin-bottom: 20px;
+    }
+    .title {
+      margin: 0;
+      font-size: clamp(2.5rem, 6vw, 5rem);
+      text-transform: uppercase;
+      color: var(--accent3);
+      -webkit-text-stroke: 4px #000;
+      text-shadow: 4px 4px 0 #000;
+      letter-spacing: 0.05em;
+    }
+    .subtitle {
+      color: #fff;
+      font-size: 1rem;
+      max-width: 760px;
+    }
+    .status-chip, .mode-chip, .tag, .pill {
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 3px solid #000;
+      font-weight: bold;
+      background: #fff;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .status-chip { background: var(--accent3); }
+    .mode-chip { background: var(--accent4); }
+    .pill { background: var(--accent3); }
+    .top-status { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .tag {
+      border-width: 2px;
+      font-size: 0.75rem;
+      padding: 4px 8px;
+    }
+    .small {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    .panel {
+      background: var(--panel);
+      border: 4px solid #000;
+      border-radius: 20px;
+      padding: 16px;
+      box-shadow: 6px 6px 0 #000;
+    }
+    .panel h2, .panel h3 {
+      margin-top: 0;
+      text-transform: uppercase;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 16px;
+    }
+    .stack {
+      display: grid;
+      gap: 12px;
+    }
+    .row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .hidden { display: none !important; }
+    .menu-shell {
+      display: grid;
+      gap: 18px;
+      margin-bottom: 18px;
+      animation: pop 0.25s ease;
+    }
+    .menu-panel {
+      background: linear-gradient(135deg, rgba(255, 225, 79, 0.95), rgba(255, 79, 216, 0.9));
+      border: 4px solid #000;
+      border-radius: 28px;
+      padding: 24px;
+      box-shadow: 8px 8px 0 #000;
+    }
+    .menu-title {
+      margin: 0 0 8px;
+      font-size: clamp(1.8rem, 4vw, 3rem);
+      text-transform: uppercase;
+      line-height: 0.95;
+    }
+    .menu-subtitle {
+      margin: 0;
+      max-width: 720px;
+      font-weight: bold;
+    }
+    .game-picker {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+    }
+    .game-bubble {
+      border: 4px solid #000;
+      border-radius: 30px;
+      min-height: 180px;
+      padding: 20px;
+      display: grid;
+      gap: 12px;
+      text-align: left;
+      align-content: space-between;
+      background: #fff;
+      box-shadow: 8px 8px 0 #000;
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+    .game-bubble:hover {
+      transform: translate(-4px, -4px) rotate(-1deg);
+      box-shadow: 12px 12px 0 #000;
+    }
+    .game-bubble.active-game {
+      background: linear-gradient(135deg, #00e5ff 0%, #7cff6b 100%);
+    }
+    .game-bubble.alt-pink { background: linear-gradient(135deg, #ffd7f6 0%, #ff7ac2 100%); }
+    .game-bubble.alt-yellow { background: linear-gradient(135deg, #fff7b8 0%, #ffe14f 100%); }
+    .game-bubble.alt-blue { background: linear-gradient(135deg, #d7fbff 0%, #7ce6ff 100%); }
+    .game-name {
+      font-size: clamp(1.4rem, 3vw, 2rem);
+      font-weight: bold;
+      text-transform: uppercase;
+      line-height: 1;
+    }
+    .game-desc {
+      font-size: 0.95rem;
+      font-weight: bold;
+      max-width: 30ch;
+    }
+    .menu-note {
+      color: #fff;
+      font-size: 0.95rem;
+      font-weight: bold;
+    }
+    .center { text-align: center; }
+    .footer-note { color: #fff; font-size: 0.85rem; }
+    .record-light {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      border: 2px solid #000;
+      background: var(--danger);
+      display: inline-block;
+    }
+    .card {
+      background: var(--panel2);
+      border: 4px solid #000;
+      padding: 12px;
+      border-radius: 16px;
+    }
+    .submission-card {
+      cursor: pointer;
+      transition: 0.1s;
+    }
+    .submission-card:hover { transform: scale(1.02) rotate(-1deg); }
+    .submission-card.selected {
+      background: var(--accent3);
+      transform: scale(1.03) rotate(1deg);
+      box-shadow: 6px 6px 0 #000;
+    }
+    .player-card .name-line {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .avatar {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      background: var(--avatar-color, var(--accent3));
+      border: 4px solid #000;
+      position: relative;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: bold;
+    }
+    .avatar .eye {
+      width: 10px;
+      height: 14px;
+      background: #000;
+      border-radius: 50%;
+      position: absolute;
+      top: 14px;
+    }
+    .avatar .eye.left { left: 14px; }
+    .avatar .eye.right { right: 14px; }
+    .avatar .mouth {
+      width: 18px;
+      height: 10px;
+      border: 3px solid #000;
+      border-top: none;
+      border-radius: 0 0 20px 20px;
+      position: absolute;
+      bottom: 8px;
+    }
+    .prompt-box {
+      background: var(--accent2);
+      border: 4px solid #000;
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 6px 6px 0 #000;
+    }
+    .big-prompt {
+      font-size: clamp(1.3rem, 3vw, 2rem);
+      font-weight: bold;
+      line-height: 1.15;
+    }
+    .countdown {
+      font-size: 4rem;
+      text-align: center;
+      color: var(--accent3);
+      -webkit-text-stroke: 3px #000;
+    }
+    .screen { display: none; }
+    .screen.active { display: grid; gap: 14px; animation: pop 0.2s ease; }
+    .chain-board {
+      display: grid;
+      gap: 12px;
+      max-height: 60vh;
+      overflow: auto;
+      padding-right: 4px;
+    }
+    .chain-step {
+      background: #fff;
+      border: 4px solid #000;
+      border-radius: 18px;
+      padding: 14px;
+      display: grid;
+      gap: 10px;
+    }
+    .chain-step audio {
+      width: 100%;
+    }
+    @media (max-width: 900px) {
+      .hero { align-items: start; flex-direction: column; }
+      .grid { grid-template-columns: 1fr; }
+      .game-picker { grid-template-columns: 1fr; }
+    }
+    input, textarea, select {
+      width: 100%;
+      padding: 12px;
+      border-radius: 20px;
+      border: 3px solid #000;
+      background: #fff;
+      font-weight: bold;
+      font-family: inherit;
+    }
+    textarea {
+      min-height: 120px;
+      resize: vertical;
+      border-radius: 18px;
+    }
+    button {
+      padding: 12px 18px;
+      border-radius: 999px;
+      border: 3px solid #000;
+      background: var(--accent);
+      color: #000;
+      font-weight: bold;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 4px 4px 0 #000;
+      transition: 0.1s;
+      font-family: inherit;
+    }
+    button:hover {
+      transform: translate(-2px, -2px);
+      box-shadow: 6px 6px 0 #000;
+    }
+    button:active {
+      transform: translate(2px, 2px);
+      box-shadow: 2px 2px 0 #000;
+    }
+    button.secondary { background: var(--accent2); }
+    button.ghost { background: #fff; }
+    button.danger { background: var(--danger); color: #fff; }
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+      transform: none;
+      box-shadow: 4px 4px 0 #000;
+    }
+  </style>
+</head>
+<body>
+  <div class="animated-bg">
+    <div class="blob"></div>
+    <div class="blob"></div>
+    <div class="blob"></div>
+  </div>
+  <div class="app">
+    <div class="hero">
+      <div class="title-wrap">
+        <h1 class="title" id="appTitle">Testing</h1>
+        <div class="subtitle hidden" id="subtitleText"></div>
+      </div>
+      <div class="row">
+        <button class="ghost hidden" id="backToMenuBtn">Game Menu</button>
+        <div class="top-status hidden" id="topStatus">
+          <div class="mode-chip" id="modeChip">Mode: Tonal Tango</div>
+          <div class="status-chip" id="phaseChip">Phase: Lobby</div>
+        </div>
+      </div>
+    </div>
+    <section class="menu-shell" id="gameMenu">
+      <div class="menu-panel">
+        <h2 class="menu-title">Pick Your Party Chaos</h2>
+        <p class="menu-subtitle">Choose a game from the four choices below. Right now, `In-PROMPT-u` is fully wired in, and the other three are works in progress.</p>
+      </div>
+      <div class="game-picker">
+        <button type="button" class="game-bubble active-game" data-game="impromptu">
+          <div class="row">
+            <div class="tag">Live Now</div>
+            <div class="tag">Voice Party Game</div>
+          </div>
+          <div>
+            <div class="game-name">In-PROMPT-u</div>
+            <div class="game-desc">Impressions, weird prompts, voting, and chain-mode chaos.</div>
+          </div>
+        </button>
+        <button type="button" class="game-bubble alt-pink" data-game="starfall">
+          <div class="row">
+            <div class="tag">Live Now</div>
+            <div class="tag">Co-op Crisis</div>
+          </div>
+          <div>
+            <div class="game-name">Starfall Engine Room</div>
+            <div class="game-desc">A co-op spaceship game where the crew repairs a ship in real time.</div>
+          </div>
+        </button>
+        <button type="button" class="game-bubble alt-yellow" data-game="fib-frenzy">
+          <div class="row">
+            <div class="tag">Coming Soon</div>
+            <div class="tag">Lie Detector</div>
+          </div>
+          <div>
+            <div class="game-name">Fib Frenzy</div>
+            <div class="game-desc">Write fake answers, blend in, and catch everybody bluffing.</div>
+          </div>
+        </button>
+        <button type="button" class="game-bubble alt-blue" data-game="caption-crash">
+          <div class="row">
+            <div class="tag">Coming Soon</div>
+            <div class="tag">Caption Duel</div>
+          </div>
+          <div>
+            <div class="game-name">Caption Crash</div>
+            <div class="game-desc">Turn cursed images into the funniest caption in the room.</div>
+          </div>
+        </button>
+      </div>
+      <div class="menu-note" id="menuNote">Click a bubble to enter that game. Only `In-PROMPT-u` is playable at the moment.</div>
+    </section>
+    <div class="grid hidden" id="gameShell">
+      <aside class="panel stack">
+        <div>
+          <h2>Room Setup</h2>
+        </div>
+        <div class="stack" id="loginArea">
+          <input id="playerName" placeholder="Your name" maxlength="20" />
+          <input id="roomCodeInput" placeholder="Room code (ex: FUNNY7)" maxlength="12" />
+          <div class="stack" id="modePickerWrap">
+            <div class="small" id="modePickerBlurb">Pick a mode before creating a room. Joiners inherit the host's mode automatically.</div>
+            <select id="modeSelect">
+              <option value="classic">Tonal Tango</option>
+              <option value="chain">Vocal Charades</option>
+            </select>
+          </div>
+          <div class="row">
+            <button id="createRoomBtn">Create Room</button>
+            <button class="secondary" id="joinRoomBtn">Join Room</button>
+          </div>
+        </div>
+        <div class="stack hidden" id="roomArea">
+          <div class="pill">Room: <span id="roomCodeText"></span></div>
+          <div class="pill">You: <span id="meNameText"></span></div>
+          <div class="pill">Game: <span id="roomModeText"></span></div>
+          <div class="stack" id="roomModeWrap">
+            <div class="small">Host can change the game mode while the room is in the lobby.</div>
+            <select id="roomModeSelect">
+              <option value="classic">Tonal Tango</option>
+              <option value="chain">Vocal Charades</option>
+            </select>
+          </div>
+          <div class="row">
+            <button id="startGameBtn">Start Game</button>
+            <button class="ghost" id="copyCodeBtn">Copy Code</button>
+            <button class="danger" id="leaveRoomBtn">Leave</button>
+          </div>
+        </div>
+        <div id="playersWrap">
+          <h3>Players</h3>
+          <div class="player-list stack" id="playerList"></div>
+        </div>
+        <div id="scoreWrap">
+          <h3 id="scoreHeading">Scoreboard</h3>
+          <div class="score-list stack" id="scoreList"></div>
+        </div>
+        <div class="footer-note" id="footerNote">
+          Notes:<br />
+          • Microphone access is required for any impression round.<br />
+          • In chain mode, players alternate between typing a prompt and recording an impression.
+        </div>
+      </aside>
+      <main class="panel">
+        <section class="screen active" id="screenLobby">
+          <h2>Lobby</h2>
+          <div class="small" id="lobbyBlurb">Once you’ve joined a room, wait for the host to start the game.</div>
+          <div class="prompt-box">
+            <div class="big-prompt" id="lobbyPrompt">Now would be a good time to warm up your vocal chords...</div>
+          </div>
+        </section>
+        <section class="screen" id="screenSubmit">
+          <h2>Round <span id="submitRoundNum">1</span> — Who What Where</h2>
+          <div class="small">Enter a character, setting, and an action.</div>
+          <div class="stack">
+            <input id="characterInput" placeholder="Character (SpongeBob, Batman, Napoleon...)" maxlength="50" />
+            <input id="settingInput" placeholder="Series / movie / event / place" maxlength="60" />
+            <input id="actionInput" placeholder="Action (dancing, giving a speech...)" maxlength="60" />
+            <div class="prompt-box">
+              <div class="small">Preview</div>
+              <div class="big-prompt" id="submitPreviewText">SpongeBob Fortnite dancing.</div>
+            </div>
+            <button id="submitIdeasBtn">Lock In My Ideas</button>
+            <div class="small" id="submitIdeasStatus"></div>
+          </div>
+        </section>
+        <section class="screen" id="screenAssign">
+          <h2>Round <span id="assignRoundNum">1</span> — Your Prompt</h2>
+          <div class="prompt-box">
+            <div class="big-prompt" id="promptText">Loading prompt...</div>
+          </div>
+          <div class="row">
+            <div class="pill">Format: <strong>&nbsp;Impression recording</strong></div>
+            <div class="pill">Time limit: <span id="timeLimitText">60</span>s</div>
+          </div>
+          <button class="secondary" id="readyToRecordBtn">I'm Ready</button>
+        </section>
+        <section class="screen" id="screenCountdown">
+          <h2 class="center">Get Ready</h2>
+          <div class="countdown" id="countdownText">3</div>
+        </section>
+        <section class="screen" id="screenRecord">
+          <h2 id="recordTitle">Record your Impression!</h2>
+          <div class="small">Round <span id="recordRoundNum">1</span></div>
+          <div class="prompt-box">
+            <div class="big-prompt" id="recordPromptText">Loading prompt...</div>
+          </div>
+          <div class="row">
+            <div class="pill"><span class="record-light"></span> Recording</div>
+            <div class="pill">Time Left: <span id="recordSeconds">60</span>s</div>
+          </div>
+          <div class="row">
+            <button id="startRecordBtn">Start Recording</button>
+            <button class="danger" id="stopRecordBtn">Stop Early</button>
+            <button id="submitRecordingBtn">Submit Recording</button>
+            <button class="ghost" id="resetRecordingBtn">Reset</button>
+          </div>
+          <audio id="recordingPreview" controls class="hidden"></audio>
+          <div class="small" id="recordStatus"></div>
+        </section>
+        <section class="screen" id="screenWaiting">
+          <h2>Waiting</h2>
+          <div class="prompt-box">
+            <div class="big-prompt" id="waitingText">Waiting for the other players...</div>
+          </div>
+        </section>
+        <section class="screen" id="screenPresent">
+          <h2>Round <span id="presentRoundNum">1</span> — Listen Up</h2>
+          <div class="small center">Everyone listens to the same clip at the same time.</div>
+          <div class="prompt-box center">
+            <div class="big-prompt" id="presentPromptText">Loading clip...</div>
+            <div class="small" id="presentClipCount">Clip 1 of 1</div>
+          </div>
+          <audio id="presentAudio" controls autoplay></audio>
+          <div class="small center" id="presentStatus">Now playing...</div>
+          <div class="center">
+            <button class="hidden" id="nextPromptBtn">Next Prompt</button>
+          </div>
+        </section>
+        <section class="screen" id="screenVote">
+          <h2>Round <span id="voteRoundNum">1</span> — Vote</h2>
+          <div class="small">Vote for your favorite clip. You cannot vote for yourself.</div>
+          <div class="submission-list stack" id="voteList"></div>
+          <button id="castVoteBtn" disabled>Cast Vote</button>
+        </section>
+        <section class="screen" id="screenResults">
+          <h2>Round Results</h2>
+          <div class="submission-list stack" id="resultsList"></div>
+          <div class="center">
+            <button id="nextRoundBtn">Next Round</button>
+          </div>
+        </section>
+        <section class="screen" id="screenChainWrite">
+          <h2 id="chainWriteTitle">Who What Where </h2>
+          <div class="small" id="chainWriteHelp">Kick off your chain with a bizarre sentence.</div>
+          <div class="prompt-box">
+            <div class="big-prompt" id="chainWritePromptText">Invent something weird, dramatic, and specific.</div>
+          </div>
+          <div class="stack">
+            <input id="chainCharacterInput" maxlength="50" placeholder="Character / person / thing" />
+            <input id="chainSettingInput" maxlength="60" placeholder="Place / series / world / event" />
+            <input id="chainActionInput" maxlength="60" placeholder="Action / situation / thing happening" />
+          </div>
+          <button id="submitChainTextBtn">Submit Guess</button>
+          <div class="small" id="chainTextStatus"></div>
+        </section>
+        <section class="screen" id="screenReveal">
+          <h2>Impression Chain Reveal</h2>
+          <div class="prompt-box">
+            <div class="big-prompt" id="revealTitle">Chain reveal</div>
+            <div class="small" id="revealSubtitle">Watch the sentence mutate step by step.</div>
+          </div>
+          <div class="chain-board" id="revealList"></div>
+          <div class="center">
+            <button id="nextRevealBtn">Next Chain</button>
+          </div>
+        </section>
+        <section class="screen" id="screenStarfallBriefing">
+          <h2>Round <span id="starfallRoundNum">1</span> - System Failure</h2>
+          <div class="prompt-box">
+            <div class="big-prompt" id="starfallFailureTitle">Engine overload in progress.</div>
+            <div class="small" id="starfallFailureSubtitle">Reconstruct the repair plan with the rest of the crew.</div>
+          </div>
+          <div class="row">
+            <div class="pill">Role: <span id="starfallRoleText">Engineer</span></div>
+            <div class="pill">Timer: <span id="starfallTimerText">75</span>s</div>
+          </div>
+          <div class="card">
+            <div class="small">Your fragmented instruction</div>
+            <div class="big-prompt" id="starfallFragmentText">Route plasma through the...</div>
+          </div>
+          <div class="stack" id="starfallFailureList"></div>
+          <button class="secondary" id="starfallReadyBtn">Ready For Controls</button>
+        </section>
+        <section class="screen" id="screenStarfallExecute">
+          <h2>Engine Room Controls</h2>
+          <div class="small" id="starfallExecuteBlurb">Share your fragment and lock in your panel settings before the star closes in.</div>
+          <div class="prompt-box">
+            <div class="big-prompt" id="starfallExecutePrompt">Set your station controls to match the group's reconstruction.</div>
+          </div>
+          <div class="card">
+            <div class="small">Your fragment</div>
+            <div id="starfallExecuteFragment"></div>
+          </div>
+          <div class="stack" id="starfallControls"></div>
+          <div class="row">
+            <button id="submitStarfallBtn">Execute Repair</button>
+            <div class="pill">Round Clock: <span id="starfallRoundClock">75</span>s</div>
+          </div>
+          <div class="small" id="starfallExecuteStatus"></div>
+        </section>
+        <section class="screen" id="screenStarfallResults">
+          <h2>Round Report</h2>
+          <div class="prompt-box">
+            <div class="big-prompt" id="starfallOutcomeTitle">Repair summary</div>
+            <div class="small" id="starfallOutcomeSubtitle">Ship metrics after the latest crisis.</div>
+          </div>
+          <div class="stack" id="starfallOutcomeList"></div>
+          <div class="stack" id="starfallShipStatusList"></div>
+          <div class="center">
+            <button id="nextStarfallRoundBtn">Next Crisis</button>
+          </div>
+        </section>
+        <section class="screen" id="screenFinal">
+          <h2>Game Over</h2>
+          <div class="prompt-box center">
+            <div class="big-prompt" id="winnerText">Winner goes here</div>
+            <div class="small" id="winnerSubtext"></div>
+          </div>
+          <div class="score-list stack" id="finalScoreList"></div>
+          <div class="center">
+            <button id="playAgainBtn">Play Again</button>
+            <button class="secondary" id="backToLobbyBtn">Back To Lobby</button>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script>
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyBr6jYHHWMDxn43qh1-jGMTenej-t67pxs",
+      authDomain: "see-and-say-75dc9.firebaseapp.com",
+      databaseURL: "https://see-and-say-75dc9-default-rtdb.firebaseio.com",
+      projectId: "see-and-say-75dc9",
+      storageBucket: "see-and-say-75dc9.firebasestorage.app",
+      messagingSenderId: "569562490775",
+      appId: "1:569562490775:web:527eb7f9f6d37747de46d2",
+      measurementId: "G-LBEC3CKC5Q"
+    };
+    const configMissing = Object.values(firebaseConfig).some(v => !String(v).trim());
+    if (!configMissing) firebase.initializeApp(firebaseConfig);
+    const db = !configMissing ? firebase.database() : null;
+    const $ = (id) => document.getElementById(id);
+    const els = {
+      appTitle: $("appTitle"),
+      phaseChip: $("phaseChip"),
+      modeChip: $("modeChip"),
+      topStatus: $("topStatus"),
+      subtitleText: $("subtitleText"),
+      gameMenu: $("gameMenu"),
+      gameShell: $("gameShell"),
+      menuNote: $("menuNote"),
+      backToMenuBtn: $("backToMenuBtn"),
+      modePickerWrap: $("modePickerWrap"),
+      modePickerBlurb: $("modePickerBlurb"),
+      playerName: $("playerName"),
+      roomCodeInput: $("roomCodeInput"),
+      modeSelect: $("modeSelect"),
+      createRoomBtn: $("createRoomBtn"),
+      joinRoomBtn: $("joinRoomBtn"),
+      loginArea: $("loginArea"),
+      roomArea: $("roomArea"),
+      roomCodeText: $("roomCodeText"),
+      meNameText: $("meNameText"),
+      roomModeText: $("roomModeText"),
+      roomModeWrap: $("roomModeWrap"),
+      roomModeSelect: $("roomModeSelect"),
+      startGameBtn: $("startGameBtn"),
+      copyCodeBtn: $("copyCodeBtn"),
+      leaveRoomBtn: $("leaveRoomBtn"),
+      playerList: $("playerList"),
+      scoreList: $("scoreList"),
+      scoreHeading: $("scoreHeading"),
+      playersWrap: $("playersWrap"),
+      scoreWrap: $("scoreWrap"),
+      lobbyBlurb: $("lobbyBlurb"),
+      lobbyPrompt: $("lobbyPrompt"),
+      footerNote: $("footerNote"),
+      screenLobby: $("screenLobby"),
+      screenSubmit: $("screenSubmit"),
+      screenAssign: $("screenAssign"),
+      screenCountdown: $("screenCountdown"),
+      screenRecord: $("screenRecord"),
+      screenWaiting: $("screenWaiting"),
+      screenPresent: $("screenPresent"),
+      screenVote: $("screenVote"),
+      screenResults: $("screenResults"),
+      screenChainWrite: $("screenChainWrite"),
+      screenReveal: $("screenReveal"),
+      screenStarfallBriefing: $("screenStarfallBriefing"),
+      screenStarfallExecute: $("screenStarfallExecute"),
+      screenStarfallResults: $("screenStarfallResults"),
+      screenFinal: $("screenFinal"),
+      submitRoundNum: $("submitRoundNum"),
+      characterInput: $("characterInput"),
+      settingInput: $("settingInput"),
+      actionInput: $("actionInput"),
+      submitIdeasBtn: $("submitIdeasBtn"),
+      submitIdeasStatus: $("submitIdeasStatus"),
+      submitPreviewText: $("submitPreviewText"),
+      assignRoundNum: $("assignRoundNum"),
+      promptText: $("promptText"),
+      timeLimitText: $("timeLimitText"),
+      readyToRecordBtn: $("readyToRecordBtn"),
+      countdownText: $("countdownText"),
+      recordTitle: $("recordTitle"),
+      recordRoundNum: $("recordRoundNum"),
+      recordPromptText: $("recordPromptText"),
+      recordSeconds: $("recordSeconds"),
+      startRecordBtn: $("startRecordBtn"),
+      stopRecordBtn: $("stopRecordBtn"),
+      submitRecordingBtn: $("submitRecordingBtn"),
+      resetRecordingBtn: $("resetRecordingBtn"),
+      recordingPreview: $("recordingPreview"),
+      recordStatus: $("recordStatus"),
+      waitingText: $("waitingText"),
+      presentRoundNum: $("presentRoundNum"),
+      presentPromptText: $("presentPromptText"),
+      presentClipCount: $("presentClipCount"),
+      presentAudio: $("presentAudio"),
+      presentStatus: $("presentStatus"),
+      nextPromptBtn: $("nextPromptBtn"),
+      voteRoundNum: $("voteRoundNum"),
+      voteList: $("voteList"),
+      castVoteBtn: $("castVoteBtn"),
+      resultsList: $("resultsList"),
+      nextRoundBtn: $("nextRoundBtn"),
+      chainWriteTitle: $("chainWriteTitle"),
+      chainWriteHelp: $("chainWriteHelp"),
+      chainWritePromptText: $("chainWritePromptText"),
+      chainCharacterInput: $("chainCharacterInput"),
+      chainSettingInput: $("chainSettingInput"),
+      chainActionInput: $("chainActionInput"),
+      submitChainTextBtn: $("submitChainTextBtn"),
+      chainTextStatus: $("chainTextStatus"),
+      revealTitle: $("revealTitle"),
+      revealSubtitle: $("revealSubtitle"),
+      revealList: $("revealList"),
+      nextRevealBtn: $("nextRevealBtn"),
+      starfallRoundNum: $("starfallRoundNum"),
+      starfallFailureTitle: $("starfallFailureTitle"),
+      starfallFailureSubtitle: $("starfallFailureSubtitle"),
+      starfallRoleText: $("starfallRoleText"),
+      starfallTimerText: $("starfallTimerText"),
+      starfallFragmentText: $("starfallFragmentText"),
+      starfallFailureList: $("starfallFailureList"),
+      starfallReadyBtn: $("starfallReadyBtn"),
+      starfallExecuteBlurb: $("starfallExecuteBlurb"),
+      starfallExecutePrompt: $("starfallExecutePrompt"),
+      starfallExecuteFragment: $("starfallExecuteFragment"),
+      starfallControls: $("starfallControls"),
+      submitStarfallBtn: $("submitStarfallBtn"),
+      starfallRoundClock: $("starfallRoundClock"),
+      starfallExecuteStatus: $("starfallExecuteStatus"),
+      starfallOutcomeTitle: $("starfallOutcomeTitle"),
+      starfallOutcomeSubtitle: $("starfallOutcomeSubtitle"),
+      starfallOutcomeList: $("starfallOutcomeList"),
+      starfallShipStatusList: $("starfallShipStatusList"),
+      nextStarfallRoundBtn: $("nextStarfallRoundBtn"),
+      winnerText: $("winnerText"),
+      winnerSubtext: $("winnerSubtext"),
+      finalScoreList: $("finalScoreList"),
+      playAgainBtn: $("playAgainBtn"),
+      backToLobbyBtn: $("backToLobbyBtn")
+    };
+    const TOTAL_ROUNDS = 3;
+    const ROUND_SECONDS = 60;
+    const POINTS_PER_VOTE = 100;
+    const POINTS_PER_GUESS_PART = 100;
+    const STARFALL_MAX_ROUNDS = 5;
+    const STARFALL_BASE_SECONDS = 75;
+    const GAME_MODES = {
+      classic: "Tonal Tango",
+      chain: "Vocal Charades",
+      starfall: "Engine Room"
+     };
+    const GAME_CATALOG = {
+      "impromptu": {
+        title: "In-PROMPT-u",
+        subtitle: "A party game where players make impressions, submit recordings, vote for the best one, and battle through 3 rounds."
+      },
+      "starfall": {
+        title: "STARFALL ENGINE ROOM",
+        subtitle: "A cooperative real-time spaceship party game where players combine fragmented repair instructions to survive a collapsing star."
+      },
+      "fib-frenzy": {
+        title: "Fib Frenzy",
+        subtitle: "This bubble is staged for expansion. Add prompts, scoring, and room logic when you are ready."
+      },
+      "caption-crash": {
+        title: "Caption Crash",
+        subtitle: "This tile is ready to become another party game once you wire in its screens and state."
+      }
+    };
+    const STARFALL_FAILURES = [
+      { key: "engine", title: "Engine overload", flavor: "Core heat is climbing faster than the coolant hymnal can handle." },
+      { key: "oxygen", title: "Oxygen leak", flavor: "Atmosphere is escaping through a very judgmental maintenance seam." },
+      { key: "nav", title: "Navigation failure", flavor: "The ship keeps trying to steer directly into the screaming light." },
+      { key: "gravity", title: "Gravity malfunction", flavor: "Deck plates are alternating between moon bounce and ankle crusher." },
+      { key: "ai", title: "AI instability", flavor: "The ship intelligence is offering suspiciously poetic repair advice." }
+    ];
+    const STARFALL_ROLES = [
+      { name: "Engineer", bonus: "Gets the most literal fragment." },
+      { name: "Communications Officer", bonus: "Sees clearer signal language, but not the whole fix." },
+      { name: "Stability Chief", bonus: "Specializes in keeping the hull from becoming decorative confetti." },
+      { name: "Coolant Diverter", bonus: "Usually handles the hottest slider on the ship." },
+      { name: "AI Whisperer", bonus: "Gets weird advisory language that still points toward the truth." },
+      { name: "Navigation Tech", bonus: "Receives fragments loaded with positioning and timing cues." }
+    ];
+    const STARFALL_CONTROL_LIBRARY = [
+      { id: "plasmaFlow", label: "Plasma Flow", type: "slider", min: 0, max: 100, step: 10, unit: "%" },
+      { id: "shieldBias", label: "Shield Bias", type: "slider", min: 0, max: 100, step: 10, unit: "%" },
+      { id: "coolantPressure", label: "Coolant Pressure", type: "slider", min: 0, max: 100, step: 10, unit: "%" },
+      { id: "gyroPhase", label: "Gyro Phase", type: "slider", min: 0, max: 100, step: 10, unit: "%" },
+      { id: "ionRoute", label: "Ion Route", type: "select", options: ["Alpha", "Beta", "Gamma", "Delta"] },
+      { id: "gravityLatch", label: "Gravity Latch", type: "select", options: ["Clamp", "Float", "Anchor", "Spiral"] },
+      { id: "signalBand", label: "Signal Band", type: "select", options: ["3.1 THz", "4.6 THz", "7.2 THz", "9.9 THz"] },
+      { id: "emergencyAction", label: "Emergency Action", type: "select", options: ["Vent Coolant", "Seal Breach", "Reset Gyros", "Purge Ghost Static"] }
+    ];
+    const STARFALL_TARGET_NUMBERS = [20, 30, 40, 50, 60, 70, 80];
+    let selectedGame = "";
+    let roomCode = "";
+    let playerId = localStorage.getItem("seeAndSayPlayerId") || crypto.randomUUID();
+    localStorage.setItem("seeAndSayPlayerId", playerId);
+    let unsubscribeRoom = null;
+    let roomState = null;
+    let mediaStream = null;
+    let mediaRecorder = null;
+    let recordedChunks = [];
+    let recordTimer = null;
+    let countdownTimer = null;
+    let countdownRunning = false;
+    let recordingStartedForRoundKey = null;
+    let selectedVoteId = null;
+    let hostDisconnectCleanupArmed = false;
+    let lastObservedPhase = null;
+    let lastPresentedKey = "";
+    let lastRevealKey = "";
+    function randomCode() {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      let out = "";
+      for (let i = 0; i < 6; i++) out += chars[Math.floor(Math.random() * chars.length)];
+      return out;
+    }
+    function sanitize(str) {
+      return String(str || "").trim().replace(/\s+/g, " ");
+    }
+    function normalizeGuessPart(str) {
+      return sanitize(str).toLowerCase();
+    }
+    function buildPromptText(parts) {
+      return `${parts.character} ${parts.setting} ${parts.action}.`;
+    }
+    function escapeHtml(text) {
+      return String(text)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+    function currentGameKey(room = roomState) {
+      return room?.gameKey || selectedGame || "impromptu";
+    }
+    function isStarfallGame(room = roomState) {
+      return currentGameKey(room) === "starfall";
+    }
+    function getStarfallRound(room) {
+      return room?.starfall?.rounds?.[currentRoundKey(room)] || null;
+    }
+    function getStarfallShip(room) {
+      return room?.starfall?.ship || {
+        hull: 100,
+        oxygen: 100,
+        stability: 100,
+        starDistance: 100,
+        escapeProgress: 0
+      };
+    }
+    function getStarfallPlayerRole(room, id = playerId) {
+      return getStarfallRound(room)?.roles?.[id] || null;
+    }
+    function getStarfallPlayerPanel(room, id = playerId) {
+      return getStarfallRound(room)?.panels?.[id] || null;
+    }
+    function starfallRoundSeconds(roundNumber) {
+      return Math.max(45, STARFALL_BASE_SECONDS - ((roundNumber || 1) - 1) * 7);
+    }
+    function buildStarfallShipCards(ship, target) {
+      target.innerHTML = "";
+      const metrics = [
+        { label: "Hull", value: ship.hull, color: "#7cff6b" },
+        { label: "Oxygen", value: ship.oxygen, color: "#00e5ff" },
+        { label: "Stability", value: ship.stability, color: "#ffe14f" },
+        { label: "Star Distance", value: ship.starDistance, color: "#ff8a4f" },
+        { label: "Escape Progress", value: ship.escapeProgress, color: "#ff4fd8" }
+      ];
+      metrics.forEach((metric) => {
+        const card = document.createElement("div");
+        card.className = "card";
+        card.innerHTML = `
+          <div class="row" style="justify-content:space-between;">
+            <strong>${metric.label}</strong>
+            <div class="tag">${metric.value}%</div>
+          </div>
+          <div style="margin-top:8px;border:3px solid #000;border-radius:999px;background:#fff;height:18px;overflow:hidden;">
+            <div style="height:100%;width:${Math.max(0, Math.min(100, metric.value))}%;background:${metric.color};"></div>
+          </div>
+        `;
+        target.appendChild(card);
+      });
+    }
+    function updateGameChrome(gameKey, room = roomState) {
+      const meta = GAME_CATALOG[gameKey] || GAME_CATALOG.impromptu;
+      els.appTitle.textContent = meta.title;
+      if (gameKey === "impromptu") {
+        els.subtitleText.textContent = room && isChainMode(room)
+          ? "A social telephone game where prompts become voice impressions, then get guessed, then mutated all over again."
+          : meta.subtitle;
+        els.scoreHeading.textContent = "Scoreboard";
+        els.footerNote.innerHTML = "Notes:<br />• Microphone access is required for any impression round.<br />• In chain mode, players alternate between typing a prompt and recording an impression.";
+        els.modePickerWrap.classList.remove("hidden");
+        els.roomModeWrap.classList.remove("hidden");
+      } else if (gameKey === "starfall") {
+        els.subtitleText.textContent = meta.subtitle;
+        els.scoreHeading.textContent = "Ship Status";
+        els.footerNote.innerHTML = "Notes:<br />• Starfall is cooperative, so the whole crew wins or loses together.<br />• Each player gets only a fragment of the repair plan and a different control panel.";
+        els.modePickerWrap.classList.add("hidden");
+        els.roomModeWrap.classList.add("hidden");
+        els.lobbyBlurb.textContent = "Join the crew, compare fragments out loud, and survive long enough to outrun the collapsing star.";
+        els.lobbyPrompt.textContent = "Every crisis splits the repair instructions across the crew. Talk fast. Guess smart. Do not drift into the sun.";
+      }
+      if (selectedGame) els.subtitleText.classList.remove("hidden");
+    }
+    function pickStarfallControlTemplate(usedIds) {
+      const available = STARFALL_CONTROL_LIBRARY.filter(control => !usedIds.has(control.id));
+      const template = available.length ? available[Math.floor(Math.random() * available.length)] : STARFALL_CONTROL_LIBRARY[Math.floor(Math.random() * STARFALL_CONTROL_LIBRARY.length)];
+      usedIds.add(template.id);
+      return template;
+    }
+    function buildStarfallControl(controlTemplate, roundNumber, playerIndex) {
+      if (controlTemplate.type === "slider") {
+        const target = STARFALL_TARGET_NUMBERS[(roundNumber + playerIndex + controlTemplate.id.length) % STARFALL_TARGET_NUMBERS.length];
+        return {
+          id: controlTemplate.id,
+          label: controlTemplate.label,
+          type: "slider",
+          min: controlTemplate.min,
+          max: controlTemplate.max,
+          step: controlTemplate.step,
+          unit: controlTemplate.unit,
+          target,
+          displayTarget: `${target}${controlTemplate.unit}`
+        };
+      }
+      const options = controlTemplate.options || [];
+      const target = options[(roundNumber + playerIndex + controlTemplate.id.length) % options.length];
+      return {
+        id: controlTemplate.id,
+        label: controlTemplate.label,
+        type: "select",
+        options,
+        target,
+        displayTarget: target
+      };
+    }
+    function splitStarfallSolution(solutionSteps, playerIds, roles) {
+      const fragments = {};
+      const stepTexts = solutionSteps.map((step, index) => `${index + 1}. ${step}`).join(" ");
+      const words = stepTexts.split(" ");
+      const chunkSize = Math.ceil(words.length / playerIds.length);
+      playerIds.forEach((id, index) => {
+        const role = roles[id]?.name || "Crewmate";
+        const chunkWords = words.slice(index * chunkSize, (index + 1) * chunkSize);
+        const prefix = role === "AI Whisperer" ? "Advisory static:" : "Crew fragment:";
+        fragments[id] = `${prefix} ${chunkWords.join(" ")}`.trim();
+      });
+      return fragments;
+    }
+    function generateStarfallRoundData(room) {
+      const roundNumber = currentRound(room);
+      const players = getPlayersArray(room);
+      const playerIds = players.map(player => player.id);
+      const eventCount = Math.min(3, 1 + Math.floor((roundNumber - 1) / 2));
+      const failures = shuffle(STARFALL_FAILURES).slice(0, eventCount);
+      const roles = {};
+      const panels = {};
+      const usedControls = new Set();
+      const solutionSteps = [];
+      players.forEach((player, index) => {
+        roles[player.id] = STARFALL_ROLES[index % STARFALL_ROLES.length];
+        const controls = [];
+        for (let i = 0; i < 2; i++) {
+          const template = pickStarfallControlTemplate(usedControls);
+          const control = buildStarfallControl(template, roundNumber, index + i);
+          controls.push(control);
+          solutionSteps.push(`${player.name || "Crewmate"} sets ${control.label} to ${control.displayTarget}`);
+        }
+        panels[player.id] = { controls };
+      });
+      failures.forEach((failure, index) => {
+        solutionSteps.push(`${failure.title}: reroute through emergency sequence ${index + 1} before the hull sings.`);
+      });
+      return {
+        generatedAt: Date.now(),
+        roundSeconds: starfallRoundSeconds(roundNumber),
+        failures,
+        roles,
+        panels,
+        solutionSteps,
+        fragments: splitStarfallSolution(solutionSteps, playerIds, roles),
+        submissions: {},
+        outcome: null
+      };
+    }
+    function renderStarfallControls(room) {
+      const panel = getStarfallPlayerPanel(room);
+      els.starfallControls.innerHTML = "";
+      if (!panel?.controls?.length) return;
+      panel.controls.forEach((control) => {
+        const card = document.createElement("div");
+        card.className = "card";
+        if (control.type === "slider") {
+          card.innerHTML = `
+            <div class="row" style="justify-content:space-between;">
+              <strong>${escapeHtml(control.label)}</strong>
+              <div class="tag" id="display-${control.id}">50${escapeHtml(control.unit || "")}</div>
+            </div>
+            <input type="range" min="${control.min}" max="${control.max}" step="${control.step}" value="50" data-starfall-control="${control.id}" />
+          `;
+          const input = card.querySelector("input");
+          const display = card.querySelector(`#display-${control.id}`);
+          input.addEventListener("input", () => {
+            display.textContent = `${input.value}${control.unit || ""}`;
+          });
+        } else {
+          card.innerHTML = `
+            <div class="row" style="justify-content:space-between;">
+              <strong>${escapeHtml(control.label)}</strong>
+              <div class="tag">Select one</div>
+            </div>
+            <select data-starfall-control="${control.id}">
+              ${control.options.map(option => `<option value="${escapeHtml(option)}">${escapeHtml(option)}</option>`).join("")}
+            </select>
+          `;
+        }
+        els.starfallControls.appendChild(card);
+      });
+    }
+    function renderStarfallSidebar(room) {
+      buildStarfallShipCards(getStarfallShip(room), els.scoreList);
+    }
+    function renderStarfallBriefing(room) {
+      const roundData = getStarfallRound(room);
+      const role = getStarfallPlayerRole(room);
+      els.starfallRoundNum.textContent = currentRound(room);
+      els.starfallFailureTitle.textContent = roundData?.failures?.map(failure => failure.title).join(" + ") || "Incoming failure";
+      els.starfallFailureSubtitle.textContent = "Your crew only survives if you combine your fragments and act in sync.";
+      els.starfallRoleText.textContent = role?.name || "Crewmate";
+      els.starfallTimerText.textContent = roundData?.roundSeconds || STARFALL_BASE_SECONDS;
+      els.starfallFragmentText.textContent = roundData?.fragments?.[playerId] || "Signal fragment incoming...";
+      els.starfallFailureList.innerHTML = "";
+      (roundData?.failures || []).forEach((failure) => {
+        const card = document.createElement("div");
+        card.className = "card";
+        card.innerHTML = `<strong>${escapeHtml(failure.title)}</strong><div class="small">${escapeHtml(failure.flavor)}</div>`;
+        els.starfallFailureList.appendChild(card);
+      });
+    }
+    function renderStarfallExecute(room) {
+      const roundData = getStarfallRound(room);
+      const role = getStarfallPlayerRole(room);
+      els.starfallExecutePrompt.textContent = `${role?.name || "Crewmate"} station is armed. Set your panel to the crew's best reconstruction.`;
+      els.starfallExecuteFragment.innerHTML = `<div class="big-prompt">${escapeHtml(roundData?.fragments?.[playerId] || "")}</div>`;
+      els.starfallRoundClock.textContent = roundData?.roundSeconds || STARFALL_BASE_SECONDS;
+      renderStarfallControls(room);
+    }
+    function renderStarfallResults(room) {
+      const roundData = getStarfallRound(room);
+      const outcome = roundData?.outcome;
+      els.starfallOutcomeTitle.textContent = outcome?.title || "Repair summary";
+      els.starfallOutcomeSubtitle.textContent = outcome?.summary || "Round outcome pending.";
+      els.starfallOutcomeList.innerHTML = "";
+      (outcome?.lines || []).forEach((line) => {
+        const card = document.createElement("div");
+        card.className = "card";
+        card.textContent = line;
+        els.starfallOutcomeList.appendChild(card);
+      });
+      buildStarfallShipCards(getStarfallShip(room), els.starfallShipStatusList);
+      els.nextStarfallRoundBtn.textContent = outcome?.endState ? "View Final Outcome" : "Next Crisis";
+      els.nextStarfallRoundBtn.classList.toggle("hidden", !isHost(room));
+    }
+    function gatherStarfallSubmission() {
+      const values = {};
+      els.starfallControls.querySelectorAll("[data-starfall-control]").forEach((input) => {
+        values[input.dataset.starfallControl] = input.value;
+      });
+      return values;
+    }
+    function evaluateStarfallOutcome(room) {
+      const roundData = getStarfallRound(room);
+      const ship = getStarfallShip(room);
+      const players = getPlayersArray(room);
+      const submissions = roundData?.submissions || {};
+      let matches = 0;
+      let total = 0;
+      const playerHits = {};
+      players.forEach((player) => {
+        const controls = roundData?.panels?.[player.id]?.controls || [];
+        const values = submissions[player.id]?.values || {};
+        let hits = 0;
+        controls.forEach((control) => {
+          total++;
+          if (String(values[control.id]) === String(control.target)) {
+            matches++;
+            hits++;
+          }
+        });
+        playerHits[player.id] = hits;
+      });
+      const misses = Math.max(0, total - matches);
+      const pressure = 10 + currentRound(room) * 3;
+      const repaired = Math.round((matches / Math.max(1, total)) * 100);
+      const nextShip = {
+        hull: Math.max(0, Math.min(100, ship.hull - misses * 6 + matches * 2)),
+        oxygen: Math.max(0, Math.min(100, ship.oxygen - pressure + matches * 3)),
+        stability: Math.max(0, Math.min(100, ship.stability - misses * 5 + (matches === total ? 15 : 0))),
+        starDistance: Math.max(0, Math.min(100, ship.starDistance - pressure - misses * 3 + (matches === total ? 10 : 0))),
+        escapeProgress: Math.max(0, Math.min(100, ship.escapeProgress + matches * 8 + (matches === total ? 12 : 0)))
+      };
+      let title = repaired >= 80 ? "Perfect Sync" : repaired >= 50 ? "Partial Repair" : "Critical Misfire";
+      let summary = repaired >= 80
+        ? "The crew actually sounded like they knew what they were doing."
+        : repaired >= 50
+          ? "You stabilized some systems, but the star still smells weakness."
+          : "The ship absorbed your panic and made it everyone else's problem.";
+      let endState = "";
+      if (nextShip.escapeProgress >= 100) {
+        title = "Escape Achieved";
+        summary = "The jump drive finally bites, the hull screams once, and the crew slips clear of the collapsing star.";
+        endState = "win";
+      } else if (nextShip.hull <= 0 || nextShip.oxygen <= 0 || nextShip.stability <= 0 || nextShip.starDistance <= 0) {
+        title = "Ship Lost";
+        summary = "The engine room folds into chaos before the crew can finish the chain of repairs.";
+        endState = "lose";
+      }
+      const lines = players.map((player) => {
+        const controls = roundData?.panels?.[player.id]?.controls?.length || 0;
+        return `${player.name || "Crewmate"} locked in ${playerHits[player.id]}/${controls} correct controls.`;
+      });
+      return { nextShip, outcome: { title, summary, repaired, lines, endState, playerHits } };
+    }
+    function selectLauncherGame(gameKey) {
+      const meta = GAME_CATALOG[gameKey] || GAME_CATALOG.impromptu;
+      if (!["impromptu", "starfall"].includes(gameKey)) {
+        els.menuNote.textContent = `${meta.title} is still a placeholder bubble. Pick In-PROMPT-u or STARFALL ENGINE ROOM to play right now.`;
+        playSparkles(window.innerWidth / 2, 220, 10);
+        return;
+      }
+      selectedGame = gameKey;
+      updateGameChrome(gameKey, roomState);
+      els.subtitleText.classList.remove("hidden");
+      els.gameMenu.classList.add("hidden");
+      els.gameShell.classList.remove("hidden");
+      els.backToMenuBtn.classList.remove("hidden");
+      els.topStatus.classList.remove("hidden");
+      els.menuNote.textContent = `Entered ${meta.title}.`;
+      playSparkles(window.innerWidth / 2, 220, 18);
+      updateTopBar(roomState);
+    }
+    function showGameMenu() {
+      selectedGame = "";
+      els.appTitle.textContent = "Testing";
+      els.subtitleText.textContent = "";
+      els.subtitleText.classList.add("hidden");
+      showScreen("Lobby");
+      els.gameMenu.classList.remove("hidden");
+      els.backToMenuBtn.classList.add("hidden");
+      els.topStatus.classList.add("hidden");
+      els.menuNote.textContent = "Click a bubble to enter a game. In-PROMPT-u and Starfall are both playable.";
+      setPhaseChip("Lobby");
+      setModeChip(els.modeSelect.value || "classic");
+    }
+    function getRoomRef() {
+      return db.ref(`rooms/${roomCode}`);
+    }
+    function getPlayer(room, id) {
+      return room?.players?.[id] || null;
+    }
+    function myPlayer(room) {
+      return getPlayer(room, playerId);
+    }
+    function getPlayersArray(room) {
+      return Object.entries(room?.players || {}).map(([id, p]) => ({ id, ...p }));
+    }
+    function sortPlayersByScore(players) {
+      return [...players].sort((a, b) => (b.score || 0) - (a.score || 0) || (a.name || "").localeCompare(b.name || ""));
+    }
+    function currentRound(room) {
+      return room?.round || 1;
+    }
+    function currentRoundKey(room) {
+      return `round${currentRound(room)}`;
+    }
+    function currentMode(room = roomState) {
+      return room?.gameMode || "classic";
+    }
+    function isChainMode(room = roomState) {
+      return currentMode(room) === "chain";
+    }
+    function setPhaseChip(text) {
+      const formatted = text.charAt(0).toUpperCase() + text.slice(1);
+      els.phaseChip.textContent = `Phase: ${formatted}`;
+    }
+    function setModeChip(mode) {
+      const label = GAME_MODES[mode] || GAME_MODES.classic;
+      els.modeChip.textContent = `Mode: ${label}`;
+      els.roomModeText.textContent = label;
+      if (els.roomModeSelect) els.roomModeSelect.value = mode;
+            if (currentGameKey() === "starfall") {
+        els.modeChip.textContent = "Mode: Engine Room";
+        els.roomModeText.textContent = "STARFALL ENGINE ROOM";
+        return;
+      }
+      if (mode === "chain") {
+        els.subtitleText.textContent = "A social telephone game where prompts become voice impressions, then get guessed, then mutated all over again.";
+        els.lobbyPrompt.textContent = "Think of the weirdest sentence you can type... then get ready to perform somebody else's version of it.";
+      } else {
+        els.subtitleText.textContent = "A party game where players battle with chaotic voice impressions or pass them telephone-style in a f*cked up chain!";
+        els.lobbyPrompt.textContent = "Now would be a good time to warm up your vocal chords...";
+      }
+    }
+    function showScreen(name) {
+      const screens = ["Lobby", "Submit", "Assign", "Countdown", "Record", "Waiting", "Present", "Vote", "Results", "ChainWrite", "Reveal", "StarfallBriefing", "StarfallExecute", "StarfallResults", "Final"];      screens.forEach(screen => els[`screen${screen}`].classList.remove("active"));
+      els[`screen${name}`].classList.add("active");
+    }
+    function isHost(room) {
+      return room?.hostId === playerId;
+    }
+    function shuffle(array) {
+      const copy = [...array];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+    function getAvatarColor(id) {
+      const colors = ["#ff4fd8", "#00e5ff", "#ffe14f", "#7cff6b", "#ff8a4f", "#9b6bff"];
+      let hash = 0;
+      for (let i = 0; i < id.length; i++) hash = id.charCodeAt(i) + ((hash << 5) - hash);
+      return colors[Math.abs(hash) % colors.length];
+    }
+    function updateSubmitPreview() {
+      const character = sanitize(els.characterInput.value) || "SpongeBob";
+      const setting = sanitize(els.settingInput.value) || "Fortnite";
+      const action = sanitize(els.actionInput.value) || "dancing";
+      els.submitPreviewText.textContent = `${character} ${setting} ${action}.`;
+    }
+    function playSparkles(x = window.innerWidth / 2, y = window.innerHeight / 2, count = 18) {
+      for (let i = 0; i < count; i++) {
+        const s = document.createElement("div");
+        s.className = "sparkle";
+        s.style.left = `${x}px`;
+        s.style.top = `${y}px`;
+        s.style.setProperty("--tx", `${(Math.random() - 0.5) * 240}px`);
+        s.style.setProperty("--ty", `${(Math.random() - 0.5) * 240}px`);
+        document.body.appendChild(s);
+        setTimeout(() => s.remove(), 950);
+      }
+    }
+    async function setupHostDisconnectCleanup(force = false) {
+      if (!roomCode || !db || !roomState) return;
+      if (!isHost(roomState)) return;
+      if (hostDisconnectCleanupArmed && !force) return;
+      try {
+        await getRoomRef().onDisconnect().remove();
+        hostDisconnectCleanupArmed = true;
+      } catch (err) {
+        console.error("Failed to set host disconnect cleanup:", err);
+      }
+    }
+    async function cancelHostDisconnectCleanup() {
+      if (!roomCode || !db) return;
+      try {
+        await getRoomRef().onDisconnect().cancel();
+      } catch (err) {
+        console.error("Failed to cancel host disconnect cleanup:", err);
+      }
+      hostDisconnectCleanupArmed = false;
+    }
+    function updateSidebarVisibility(room) {
+      if (isStarfallGame(room)) {
+        els.scoreWrap.classList.remove("hidden");
+        els.playersWrap.classList.remove("hidden");
+        return;
+      }
+      const hideScore = isChainMode(room) || room?.phase === "present";
+      els.scoreWrap.classList.toggle("hidden", hideScore);
+      els.playersWrap.classList.toggle("hidden", room?.phase === "present");
+    }
+    function renderPlayers(room) {
+      const players = getPlayersArray(room);
+      els.playerList.innerHTML = "";
+      players.forEach(player => {
+        const card = document.createElement("div");
+        card.className = "card player-card";
+        card.innerHTML = `
+          <div class="name-line">
+            <div class="avatar" style="--avatar-color:${getAvatarColor(player.id)}">
+              <div class="eye left"></div>
+              <div class="eye right"></div>
+              <div class="mouth"></div>
+            </div>
+            <div>
+              <div class="name-text">${escapeHtml(player.name || "Unnamed")}</div>
+              <div class="small">${player.id === playerId ? "You" : "Player"}</div>
+            </div>
+          </div>
+          <div class="row">
+            ${room.hostId === player.id ? '<div class="tag">Host</div>' : ""}
+            <div class="tag">${player.ready ? "Ready" : "Waiting"}</div>
+          </div>
+        `;
+        els.playerList.appendChild(card);
+      });
+    }
+    function renderScores(room, target = els.scoreList) {
+      const players = sortPlayersByScore(getPlayersArray(room));
+      target.innerHTML = "";
+      players.forEach((player, i) => {
+        const card = document.createElement("div");
+        card.className = "card player-card";
+        card.innerHTML = `
+          <div class="name-line">
+            <div class="avatar">${i + 1}</div>
+            <div>
+              <div class="name-text">${escapeHtml(player.name || "Unnamed")}</div>
+              <div class="small">${player.id === playerId ? "You" : "Player"}</div>
+            </div>
+          </div>
+          <div class="tag">${player.score || 0} pts</div>
+        `;
+        target.appendChild(card);
+      });
+    }
+    function renderResults(room) {
+      const roundKey = currentRoundKey(room);
+      const subs = Object.entries(room?.submissions?.[roundKey] || {}).map(([id, s]) => ({ id, ...s }));
+      const votes = room?.votes?.[roundKey] || {};
+      const voteCounts = {};
+      Object.values(votes).forEach(targetId => {
+        voteCounts[targetId] = (voteCounts[targetId] || 0) + 1;
+      });
+      els.resultsList.innerHTML = "";
+      const ordered = subs.sort((a, b) => (voteCounts[b.id] || 0) - (voteCounts[a.id] || 0));
+      ordered.forEach(sub => {
+        const player = room.players?.[sub.playerId];
+        const card = document.createElement("div");
+        card.className = "card submission-card";
+        card.innerHTML = `
+          <div class="row" style="justify-content:space-between;align-items:flex-start;">
+            <div>
+              <div class="name-text">${escapeHtml(player?.name || "Unknown")}</div>
+              <div class="small">${escapeHtml(sub.prompt || "")}</div>
+            </div>
+            <div class="tag">${voteCounts[sub.id] || 0} votes</div>
+          </div>
+          <audio controls src="${sub.audioDataUrl || ""}"></audio>
+        `;
+        els.resultsList.appendChild(card);
+      });
+    }
+    function renderVoting(room) {
+      const roundKey = currentRoundKey(room);
+      const subs = Object.entries(room?.submissions?.[roundKey] || {}).map(([id, s]) => ({ id, ...s }));
+      els.voteList.innerHTML = "";
+      selectedVoteId = null;
+      els.castVoteBtn.disabled = true;
+      subs.forEach(sub => {
+        const mine = sub.playerId === playerId;
+        const card = document.createElement("div");
+        card.className = "card submission-card";
+        card.innerHTML = `
+          <div class="row" style="justify-content:space-between;align-items:flex-start;">
+            <div>
+              <div class="name-text">${mine ? "Your clip" : "Anonymous clip"}</div>
+              <div class="small">${escapeHtml(sub.prompt || "")}</div>
+            </div>
+            <div class="tag">${mine ? "Your clip" : "Vote option"}</div>
+          </div>
+          <audio controls src="${sub.audioDataUrl || ""}"></audio>
+          ${mine ? '<div class="small">You cannot vote for yourself.</div>' : ""}
+        `;
+        if (!mine) {
+          card.addEventListener("click", () => {
+            [...els.voteList.children].forEach(node => node.classList.remove("selected"));
+            card.classList.add("selected");
+            selectedVoteId = sub.id;
+            els.castVoteBtn.disabled = false;
+          });
+        } else {
+          card.style.opacity = 0.65;
+        }
+        els.voteList.appendChild(card);
+      });
+    }
+    function renderClassicPrompt(room) {
+      const prompt = room?.assignments?.[currentRoundKey(room)]?.[playerId];
+      const text = prompt ? buildPromptText(prompt) : "Waiting for the host to assign prompts...";
+      els.promptText.textContent = text;
+      els.recordPromptText.textContent = text;
+      els.recordTitle.textContent = "Record your Impression!";
+      els.timeLimitText.textContent = room?.roundSeconds || ROUND_SECONDS;
+      els.assignRoundNum.textContent = currentRound(room);
+      els.recordRoundNum.textContent = currentRound(room);
+      els.submitRoundNum.textContent = currentRound(room);
+      els.voteRoundNum.textContent = currentRound(room);
+      els.presentRoundNum.textContent = currentRound(room);
+    }
+    function getChainAssignments(room) {
+      return room?.chainAssignments?.[currentRoundKey(room)] || {};
+    }
+    function getChainMap(room) {
+      return room?.chains?.[currentRoundKey(room)] || {};
+    }
+    function getAssignedChain(room) {
+      const chainId = getChainAssignments(room)?.[playerId];
+      return chainId ? getChainMap(room)?.[chainId] : null;
+    }
+    function getChainTurnType(room) {
+      const turn = room?.chainTurn || 0;
+      return turn % 2 === 1 ? "audio" : "text";
+    }
+    function getLatestChainStep(chain) {
+      const steps = chain?.steps || {};
+      const ids = Object.keys(steps).map(Number).sort((a, b) => a - b);
+      const lastId = ids[ids.length - 1];
+      return Number.isFinite(lastId) ? steps[lastId] : null;
+    }
+    function getChainOriginalParts(chain) {
+      return chain?.steps?.[0]?.promptParts || null;
+    }
+    function renderChainTask(room) {
+      const chain = getAssignedChain(room);
+      const turnType = getChainTurnType(room);
+      const latestStep = getLatestChainStep(chain);
+      const owner = room?.players?.[chain?.originPlayerId]?.name || "another player";
+      const turn = room?.chainTurn || 1;
+      if (turn === 0) {
+        els.chainWriteTitle.textContent = "Who What Where";
+        els.chainWriteHelp.textContent = "Kick off your chain with a character, a setting, and an action.";
+        els.chainWritePromptText.textContent = "Make it oddly specific. A precise combo makes the voice chain funnier.";
+        els.submitChainTextBtn.textContent = "Submit Prompt";
+        return;
+      }
+      if (!chain || !latestStep) {
+        els.waitingText.textContent = "Waiting for the host to assign your chain...";
+        showScreen("Waiting");
+        return;
+      }
+      if (turnType === "audio") {
+        els.recordTitle.textContent = `Chain Turn ${turn} — Perform This`;
+        els.recordPromptText.textContent = latestStep.text || "Loading prompt...";
+        els.recordRoundNum.textContent = turn;
+      } else {
+        els.chainWriteTitle.textContent = `Chain Turn ${turn} — Guess The Who What Where`;
+        els.chainWriteHelp.textContent = `Listen to the latest impression from ${owner}'s chain, then guess the character, setting, and action.`;
+        els.chainWritePromptText.textContent = "Each correct part earns points. Capitalization does not matter.";
+        els.submitChainTextBtn.textContent = "Submit Guess";
+      }
+    }
+    function renderPresentation(room) {
+      const roundKey = currentRoundKey(room);
+      const presentation = room?.presentation?.[roundKey];
+      const submissions = room?.submissions?.[roundKey] || {};
+      if (!presentation || !presentation.order?.length) {
+        els.presentPromptText.textContent = "Loading clip...";
+        els.presentClipCount.textContent = "";
+        els.presentStatus.textContent = "Preparing presentation...";
+        els.nextPromptBtn.classList.add("hidden");
+        return;
+      }
+      const currentId = presentation.order[presentation.index];
+      const submission = submissions[currentId];
+      if (!submission) {
+        els.presentPromptText.textContent = "Missing clip...";
+        els.presentClipCount.textContent = `Clip ${presentation.index + 1} of ${presentation.order.length}`;
+        els.presentStatus.textContent = "Waiting...";
+        els.nextPromptBtn.classList.toggle("hidden", !isHost(room));
+        return;
+      }
+      els.presentRoundNum.textContent = currentRound(room);
+      els.presentPromptText.textContent = submission.prompt || "Unknown prompt";
+      els.presentClipCount.textContent = `Clip ${presentation.index + 1} of ${presentation.order.length}`;
+      els.presentStatus.textContent = isHost(room) ? "Host controls when to move on." : "Waiting for the host to move on.";
+      els.nextPromptBtn.classList.toggle("hidden", !isHost(room));
+      const presentationKey = `${roundKey}:${presentation.index}:${currentId}`;
+      if (lastPresentedKey !== presentationKey) {
+        lastPresentedKey = presentationKey;
+        els.presentAudio.src = submission.audioDataUrl || "";
+        els.presentAudio.currentTime = 0;
+        const playPromise = els.presentAudio.play();
+        if (playPromise && typeof playPromise.catch === "function") {
+          playPromise.catch(() => {
+            els.presentStatus.textContent = "Press play if autoplay was blocked.";
+          });
+        }
+      }
+    }
+    function renderReveal(room) {
+      const roundKey = currentRoundKey(room);
+      const reveal = room?.chainReveal?.[roundKey];
+      const chains = getChainMap(room);
+      const order = reveal?.order || Object.keys(chains);
+      if (!order.length) {
+        els.revealTitle.textContent = "Preparing reveal...";
+        els.revealSubtitle.textContent = "";
+        els.revealList.innerHTML = "";
+        return;
+      }
+      const index = Math.min(reveal?.index || 0, order.length - 1);
+      const chainId = order[index];
+      const chain = chains[chainId];
+      const owner = room?.players?.[chain?.originPlayerId]?.name || "Unknown";
+      const revealKey = `${roundKey}:${index}:${chainId}`;
+      if (lastRevealKey === revealKey) return;
+      lastRevealKey = revealKey;
+      els.revealTitle.textContent = `${owner}'s chain`;
+      els.revealSubtitle.textContent = `Chain ${index + 1} of ${order.length}`;
+      els.revealList.innerHTML = "";
+      const steps = Object.entries(chain?.steps || {}).sort((a, b) => Number(a[0]) - Number(b[0]));
+      steps.forEach(([stepIndex, step]) => {
+        const stepCard = document.createElement("div");
+        stepCard.className = "chain-step";
+        const playerName = room?.players?.[step.playerId]?.name || "Unknown";
+        stepCard.innerHTML = `
+          <div class="row" style="justify-content:space-between;">
+            <div class="tag">${step.type === "audio" ? "Impression" : "Text Guess"}</div>
+            <div class="small">Step ${Number(stepIndex) + 1} by ${escapeHtml(playerName)}</div>
+          </div>
+          ${step.type === "audio"
+            ? `<audio controls src="${step.audioDataUrl || ""}"></audio>`
+            : `<div class="big-prompt">${escapeHtml(step.text || "")}</div>`}
+        `;
+        els.revealList.appendChild(stepCard);
+      });
+      els.nextRevealBtn.classList.toggle("hidden", !isHost(room));
+      els.nextRevealBtn.textContent = index >= order.length - 1 ? "Finish Game" : "Next Chain";
+    }
+    function updateTopBar(room) {
+      if (!selectedGame && !els.gameMenu.classList.contains("hidden")) return;
+      if (!room) {
+        setPhaseChip("Lobby");
+        setModeChip(els.modeSelect.value || "classic");
+        return;
+      }
+      updateGameChrome(currentGameKey(room), room);
+      setPhaseChip(room.phase || "Lobby");
+      setModeChip(isStarfallGame(room) ? "starfall" : currentMode(room));
+      els.roomCodeText.textContent = roomCode;
+      els.meNameText.textContent = myPlayer(room)?.name || "Unknown";
+      els.startGameBtn.classList.toggle("hidden", !isHost(room));
+      els.nextRoundBtn.classList.toggle("hidden", !isHost(room) || isChainMode(room) || isStarfallGame(room));
+      els.playAgainBtn.classList.toggle("hidden", !isHost(room));
+      els.backToLobbyBtn.classList.toggle("hidden", !isHost(room));
+      els.roomModeSelect.disabled = !isHost(room) || room.phase !== "lobby" || isStarfallGame(room);
+    }
+    function routeClassicUI(room) {
+      renderClassicPrompt(room);
+      const phase = room.phase || "lobby";
+      const me = myPlayer(room);
+      const roundKey = currentRoundKey(room);
+      const mySubmission = room?.submissions?.[roundKey]?.[playerId];
+      const myVote = room?.votes?.[roundKey]?.[playerId];
+      if (phase === "lobby") return showScreen("Lobby");
+      if (phase === "submit") {
+        if (me?.submittedIdeas) {
+          showScreen("Waiting");
+          els.waitingText.textContent = "You've submitted. Waiting on everyone else.";
+        } else showScreen("Submit");
+        return;
+      }
+      if (phase === "assign") {
+        if (me?.readyForRecord) {
+          showScreen("Waiting");
+          els.waitingText.textContent = "You're ready. Waiting for everyone else...";
+        } else showScreen("Assign");
+        return;
+      }
+      if (phase === "countdown") return showScreen("Countdown");
+      if (phase === "record") {
+        if (mySubmission && room.players?.[playerId]?.ready) {
+          showScreen("Waiting");
+          els.waitingText.textContent = "Your recording is in. Waiting for the rest of the players...";
+        } else showScreen("Record");
+        return;
+      }
+      if (phase === "present") {
+        showScreen("Present");
+        renderPresentation(room);
+        return;
+      }
+      if (phase === "vote") {
+        if (myVote) {
+          showScreen("Waiting");
+          els.waitingText.textContent = "Vote locked in. Waiting for everyone else...";
+        } else {
+          showScreen("Vote");
+          renderVoting(room);
+        }
+        return;
+      }
+      if (phase === "results") {
+        showScreen("Results");
+        renderResults(room);
+        return;
+      }
+      if (phase === "final") {
+        showScreen("Final");
+        renderFinal(room);
+        return;
+      }
+      showScreen("Lobby");
+    }
+    function routeChainUI(room) {
+      const phase = room.phase || "lobby";
+      const me = myPlayer(room);
+      const turn = room?.chainTurn || 0;
+      const done = me?.chainTurnDone === turn;
+      if (phase === "lobby") return showScreen("Lobby");
+      if (phase === "chainOpen") {
+        if (me?.ready) {
+          showScreen("Waiting");
+          els.waitingText.textContent = "Your who-what-where prompt is locked in. Waiting on the others...";
+        } else {
+          showScreen("ChainWrite");
+          els.chainWriteTitle.textContent = "Build The Starting Prompt";
+          els.chainWriteHelp.textContent = "Create the first character, setting, and action for your chain.";
+          els.chainWritePromptText.textContent = "Make it oddly specific. The chain gets funnier when it starts precise.";
+          els.submitChainTextBtn.textContent = "Submit Prompt";
+        }
+        return;
+      }
+      if (phase === "chainTurn") {
+        renderChainTask(room);
+        const turnType = getChainTurnType(room);
+        if (done) {
+          showScreen("Waiting");
+          els.waitingText.textContent = turnType === "audio"
+            ? "Your impression is submitted. Waiting for everyone else..."
+            : "Your guess is in. Waiting for everyone else...";
+        } else if (turnType === "audio") {
+          showScreen("Record");
+        } else {
+          showScreen("ChainWrite");
+        }
+        return;
+      }
+      if (phase === "chainReveal") {
+        showScreen("Reveal");
+        renderReveal(room);
+        return;
+      }
+      if (phase === "final") {
+        showScreen("Final");
+        renderFinal(room);
+        return;
+      }
+      showScreen("Lobby");
+    }
+    function routeStarfallUI(room) {
+      const phase = room.phase || "lobby";
+      const me = myPlayer(room);
+      const roundData = getStarfallRound(room);
+      renderStarfallSidebar(room);
+      if (phase === "lobby") return showScreen("Lobby");
+      if (phase === "starfallBriefing") {
+        renderStarfallBriefing(room);
+        if (me?.ready) {
+          showScreen("Waiting");
+          els.waitingText.textContent = "Your fragment is acknowledged. Waiting for the rest of the crew to prep.";
+        } else {
+          showScreen("StarfallBriefing");
+        }
+        return;
+      }
+      if (phase === "starfallExecute") {
+        renderStarfallExecute(room);
+        if (me?.ready && roundData?.submissions?.[playerId]) {
+          showScreen("Waiting");
+          els.waitingText.textContent = "Your panel is locked in. Waiting for the rest of the crew to finish their repair actions.";
+        } else {
+          showScreen("StarfallExecute");
+        }
+        return;
+      }
+      if (phase === "starfallResults") {
+        showScreen("StarfallResults");
+        renderStarfallResults(room);
+        return;
+      }
+      if (phase === "final") {
+        showScreen("Final");
+        renderFinal(room);
+        return;
+      }
+      showScreen("Lobby");
+    }
+    function routeUI(room) {
+      if (!room) {
+        showScreen("Lobby");
+        return;
+      }
+      if (isStarfallGame(room)) return routeStarfallUI(room);
+      if (isChainMode(room)) routeChainUI(room);
+      else routeClassicUI(room);
+    }
+    function renderFinal(room) {
+      if (isStarfallGame(room)) {
+        const sorted = sortPlayersByScore(getPlayersArray(room));
+        const ship = getStarfallShip(room);
+        const escaped = ship.escapeProgress >= 100;
+        els.winnerText.textContent = escaped ? "Crew Escaped!" : "Ship Lost";
+        els.winnerSubtext.textContent = escaped
+          ? `The crew outran the star with ${ship.hull}% hull and ${ship.oxygen}% oxygen remaining.`
+          : `The engine room collapsed with star distance at ${ship.starDistance}% and stability at ${ship.stability}%.`;
+        renderScores(room, els.finalScoreList);
+        return;
+      }
+      if (isChainMode(room)) {
+        const sorted = sortPlayersByScore(getPlayersArray(room));
+        const top = sorted[0];
+        const ties = sorted.filter(p => (p.score || 0) === (top?.score || 0));
+        if (!top) {
+          els.winnerText.textContent = "No winner yet";
+          els.winnerSubtext.textContent = "";
+        } else if (ties.length > 1) {
+          els.winnerText.textContent = "It's a tie!";
+          els.winnerSubtext.textContent = `${ties.map(p => p.name).join(", ")} nailed the same number of guesses.`;
+        } else {
+          els.winnerText.textContent = `${top.name} wins!`;
+          els.winnerSubtext.textContent = `Best who-what-where reader with ${top.score || 0} points.`;
+        }
+        renderScores(room, els.finalScoreList);
+        return;
+      }
+      const sorted = sortPlayersByScore(getPlayersArray(room));
+      const top = sorted[0];
+      const ties = sorted.filter(p => (p.score || 0) === (top?.score || 0));
+      if (!top) {
+        els.winnerText.textContent = "No winner yet";
+        els.winnerSubtext.textContent = "";
+      } else if (ties.length > 1) {
+        els.winnerText.textContent = "It's a tie!";
+        els.winnerSubtext.textContent = `${ties.map(p => p.name).join(", ")} finished with ${top.score || 0} points.`;
+      } else {
+        els.winnerText.textContent = `${top.name} wins!`;
+        els.winnerSubtext.textContent = `Final score: ${top.score || 0} points`;
+      }
+      renderScores(room, els.finalScoreList);
+    }
+    async function beginStarfallRound(roundNumber = currentRound(roomState || {})) {
+      if (!roomState) return;
+      const roomDraft = { ...roomState, round: roundNumber, gameKey: "starfall" };
+      const roundData = generateStarfallRoundData(roomDraft);
+      const updates = {
+        round: roundNumber,
+        gameMode: "starfall",
+        phase: "starfallBriefing",
+        roundSeconds: roundData.roundSeconds,
+        [`starfall/rounds/round${roundNumber}`]: roundData
+      };
+      getPlayersArray(roomState).forEach((player) => {
+        updates[`players/${player.id}/ready`] = false;
+      });
+      await getRoomRef().update(updates);
+      playSparkles();
+    }
+    async function readyStarfallBriefing() {
+      await getRoomRef().update({ [`players/${playerId}/ready`]: true });
+    }
+    async function submitStarfallRepair() {
+      const values = gatherStarfallSubmission();
+      await getRoomRef().update({
+        [`starfall/rounds/${currentRoundKey(roomState)}/submissions/${playerId}`]: {
+          values,
+          submittedAt: Date.now()
+        },
+        [`players/${playerId}/ready`]: true
+      });
+      els.starfallExecuteStatus.textContent = "Repair actions locked in.";
+    }
+    async function resolveStarfallRound(room) {
+      if (!isHost(room)) return;
+      const { nextShip, outcome } = evaluateStarfallOutcome(room);
+      const roundData = getStarfallRound(room);
+      const updates = {
+        phase: outcome.endState ? "final" : "starfallResults",
+        [`starfall/ship`]: nextShip,
+        [`starfall/rounds/${currentRoundKey(room)}/outcome`]: outcome
+      };
+      getPlayersArray(room).forEach((player) => {
+        const hits = outcome.playerHits?.[player.id] || 0;
+        const submitted = roundData?.submissions?.[player.id]?.values ? Object.keys(roundData.submissions[player.id].values).length : 0;
+        updates[`players/${player.id}/score`] = (room.players?.[player.id]?.score || 0) + submitted * 40 + hits * 60;
+        updates[`players/${player.id}/ready`] = false;
+      });
+      await getRoomRef().update(updates);
+      playSparkles();
+    }
+    async function nextStarfallRound() {
+      if (!roomState || !isHost(roomState)) return;
+      const ship = getStarfallShip(roomState);
+      if (ship.escapeProgress >= 100 || ship.hull <= 0 || ship.oxygen <= 0 || ship.stability <= 0 || ship.starDistance <= 0) {
+        await getRoomRef().update({ phase: "final" });
+        return;
+      }
+      const next = (roomState.round || 1) + 1;
+      if (next > STARFALL_MAX_ROUNDS) {
+        await getRoomRef().update({ phase: ship.escapeProgress >= 75 ? "final" : "final" });
+        return;
+      }
+      await beginStarfallRound(next);
+    }
+    async function createRoom() {
+      if (!selectedGame) return alert("Pick a game from the menu first.");
+      if (configMissing) return alert("Add your Firebase config first.");
+      const name = sanitize(els.playerName.value);
+      if (!name) return alert("Enter your name first.");
+      let code = sanitize(els.roomCodeInput.value).toUpperCase();
+      if (!code) code = randomCode();
+      const roomRef = db.ref(`rooms/${code}`);
+      const snap = await roomRef.get();
+      if (snap.exists()) return alert("That room code already exists. Try another one.");
+      const gameMode = selectedGame === "starfall" ? "starfall" : (els.modeSelect.value || "classic");
+      const playerData = {
+        name,
+        score: 0,
+        ready: false,
+        submittedIdeas: false,
+        readyForRecord: false,
+        chainTurnDone: -1,
+        joinedAt: firebase.database.ServerValue.TIMESTAMP
+      };
+      const roomData = {
+        hostId: playerId,
+        gameKey: selectedGame,
+        gameMode,
+        phase: "lobby",
+        round: 1,
+        roundSeconds: ROUND_SECONDS,
+        chainTurn: 0,
+        createdAt: firebase.database.ServerValue.TIMESTAMP,
+        players: { [playerId]: playerData },
+        starfall: selectedGame === "starfall" ? {
+          ship: { hull: 100, oxygen: 100, stability: 100, starDistance: 100, escapeProgress: 0 },
+          rounds: {}
+        } : {},
+        prompts: {},
+        assignments: {},
+        ideas: {},
+        submissions: {},
+        votes: {},
+        presentation: {},
+        scoredRounds: {},
+        chains: {},
+        chainAssignments: {},
+        chainReveal: {}
+      };
+      await roomRef.set(roomData);
+      roomCode = code;
+      els.roomCodeInput.value = code;
+      localStorage.setItem("seeAndSayRoomCode", roomCode);
+      localStorage.setItem("seeAndSayPlayerName", name);
+      roomState = { ...roomData, players: { [playerId]: playerData } };
+      await setupHostDisconnectCleanup(true);
+      afterJoinRoom();
+    }
+    async function joinRoom() {
+      if (!selectedGame) return alert("Pick a game from the menu first.");
+      if (configMissing) return alert("Add your Firebase config first.");
+      const name = sanitize(els.playerName.value);
+      roomCode = sanitize(els.roomCodeInput.value).toUpperCase();
+      if (!name) return alert("Enter your name first.");
+      if (!roomCode) return alert("Enter a room code.");
+      const roomRef = db.ref(`rooms/${roomCode}`);
+      const snap = await roomRef.get();
+      if (!snap.exists()) return alert("Room not found.");
+      if ((snap.val()?.gameKey || "impromptu") !== selectedGame) {
+        return alert("That room is for a different game.");
+      }
+      await roomRef.child(`players/${playerId}`).update({
+        name,
+        score: snap.val()?.players?.[playerId]?.score || 0,
+        ready: false,
+        submittedIdeas: false,
+        readyForRecord: false,
+        chainTurnDone: -1,
+        joinedAt: snap.val()?.players?.[playerId]?.joinedAt || firebase.database.ServerValue.TIMESTAMP
+      });
+      localStorage.setItem("seeAndSayRoomCode", roomCode);
+      localStorage.setItem("seeAndSayPlayerName", name);
+      afterJoinRoom();
+    }
+    function afterJoinRoom() {
+      els.loginArea.classList.add("hidden");
+      els.roomArea.classList.remove("hidden");
+      subscribeToRoom();
+    }
+    async function leaveRoom() {
+      if (!roomCode || !db) return;
+      const roomRef = getRoomRef();
+      const snap = await roomRef.get();
+      const room = snap.val();
+      if (!room) return cleanupLocalRoom();
+      if (room.hostId === playerId) {
+        await cancelHostDisconnectCleanup();
+        await roomRef.remove();
+        cleanupLocalRoom();
+        return;
+      }
+      await roomRef.child(`players/${playerId}`).remove();
+      cleanupLocalRoom();
+    }
+    function cleanupLocalRoom() {
+      if (unsubscribeRoom && roomCode && db) {
+        getRoomRef().off("value", unsubscribeRoom);
+        unsubscribeRoom = null;
+      }
+      roomState = null;
+      roomCode = "";
+      hostDisconnectCleanupArmed = false;
+      localStorage.removeItem("seeAndSayRoomCode");
+      els.roomCodeText.textContent = "";
+      els.meNameText.textContent = "";
+      els.roomModeText.textContent = "";
+      els.loginArea.classList.remove("hidden");
+      els.roomArea.classList.add("hidden");
+      els.playerList.innerHTML = "";
+      els.scoreList.innerHTML = "";
+      showScreen("Lobby");
+      setPhaseChip("Lobby");
+      setModeChip(els.modeSelect.value || "classic");
+      stopAllTimers();
+      stopMediaTracks();
+    }
+    function subscribeToRoom() {
+      if (!roomCode || !db) return;
+      if (unsubscribeRoom) getRoomRef().off("value", unsubscribeRoom);
+      unsubscribeRoom = async (snap) => {
+        const room = snap.val();
+        roomState = room;
+        if (!room) {
+          cleanupLocalRoom();
+          return;
+        }
+        selectedGame = room.gameKey || selectedGame || "impromptu";
+        if (isHost(room)) await setupHostDisconnectCleanup();
+        else hostDisconnectCleanupArmed = false;
+        updateTopBar(room);
+        updateSidebarVisibility(room);
+        renderPlayers(room);
+        if (isStarfallGame(room)) renderStarfallSidebar(room);
+        else if (!isChainMode(room)) renderScores(room);        routeUI(room);
+        handlePhaseSideEffects(room);
+        maybeInjectChainAudioPreview(room);
+        maybeRunPhaseAutomation(room);
+      };
+      getRoomRef().on("value", unsubscribeRoom);
+    }
+    async function resetRoundFlags(roundNumber) {
+      const updates = {};
+      const players = getPlayersArray(roomState || {});
+      players.forEach(player => {
+        updates[`players/${player.id}/ready`] = false;
+        updates[`players/${player.id}/submittedIdeas`] = false;
+        updates[`players/${player.id}/readyForRecord`] = false;
+        updates[`players/${player.id}/chainTurnDone`] = -1;
+      });
+      updates[`ideas/round${roundNumber}`] = null;
+      updates[`assignments/round${roundNumber}`] = null;
+      updates[`submissions/round${roundNumber}`] = null;
+      updates[`votes/round${roundNumber}`] = null;
+      updates[`presentation/round${roundNumber}`] = null;
+      updates[`scoredRounds/round${roundNumber}`] = null;
+      updates[`chains/round${roundNumber}`] = null;
+      updates[`chainAssignments/round${roundNumber}`] = null;
+      updates[`chainReveal/round${roundNumber}`] = null;
+      await getRoomRef().update(updates);
+    }
+    async function startGame() {
+      if (!roomState || !isHost(roomState)) return;
+      const players = getPlayersArray(roomState);
+      if (players.length < 2) return alert("You need at least 2 players.");
+      if (isStarfallGame(roomState) || selectedGame === "starfall") {
+        await getRoomRef().update({
+          gameKey: "starfall",
+          gameMode: "starfall",
+          starfall: {
+            ship: { hull: 100, oxygen: 100, stability: 100, starDistance: 100, escapeProgress: 0 },
+            rounds: {}
+          }
+        });
+        await beginStarfallRound(1);
+        return;
+      }
+      await resetRoundFlags(1);
+      if (isChainMode(roomState)) {
+        await getRoomRef().update({ phase: "chainOpen", round: 1, chainTurn: 0 });
+      } else {
+        await getRoomRef().update({ phase: "submit", round: 1 });
+      }
+      playSparkles();
+    }
+    async function submitIdeas() {
+      const character = sanitize(els.characterInput.value);
+      const setting = sanitize(els.settingInput.value);
+      const action = sanitize(els.actionInput.value);
+      if (!character || !setting || !action) {
+        els.submitIdeasStatus.textContent = "Fill out all 3 boxes first.";
+        return;
+      }
+      const roundKey = currentRoundKey(roomState);
+      await getRoomRef().update({
+        [`ideas/${roundKey}/${playerId}`]: { character, setting, action, playerId },
+        [`players/${playerId}/submittedIdeas`]: true,
+        [`players/${playerId}/ready`]: true
+      });
+      els.submitIdeasStatus.textContent = "Ideas locked in.";
+      els.characterInput.value = "";
+      els.settingInput.value = "";
+      els.actionInput.value = "";
+      updateSubmitPreview();
+    }
+    async function readyToRecord() {
+      await getRoomRef().update({
+        [`players/${playerId}/readyForRecord`]: true,
+        [`players/${playerId}/ready`]: true
+      });
+    }
+    function buildAssignments(room) {
+      const roundKey = currentRoundKey(room);
+      const ideasMap = room?.ideas?.[roundKey] || {};
+      const players = getPlayersArray(room);
+      const characters = [];
+      const settings = [];
+      const actions = [];
+      Object.values(ideasMap).forEach(idea => {
+        if (idea.character) characters.push({ value: idea.character, ownerId: idea.playerId });
+        if (idea.setting) settings.push({ value: idea.setting, ownerId: idea.playerId });
+        if (idea.action) actions.push({ value: idea.action, ownerId: idea.playerId });
+      });
+      function assignCategory(items, playersArr) {
+        if (!items.length) return playersArr.map(() => ({ value: "Unknown", ownerId: null }));
+        for (let attempt = 0; attempt < 300; attempt++) {
+          const tryItems = shuffle(items);
+          let valid = true;
+          for (let i = 0; i < playersArr.length; i++) {
+            const item = tryItems[i % tryItems.length];
+            if (item.ownerId === playersArr[i].id) {
+              valid = false;
+              break;
+            }
+          }
+          if (valid) return playersArr.map((_, i) => tryItems[i % tryItems.length]);
+        }
+        return playersArr.map(player => items.find(item => item.ownerId !== player.id) || items[0]);
+      }
+      const assignedCharacters = assignCategory(characters, players);
+      const assignedSettings = assignCategory(settings, players);
+      const assignedActions = assignCategory(actions, players);
+      const assignments = {};
+      players.forEach((player, i) => {
+        assignments[player.id] = {
+          character: assignedCharacters[i]?.value || "Batman",
+          setting: assignedSettings[i]?.value || "a cooking show",
+          action: assignedActions[i]?.value || "trying to order food"
+        };
+      });
+      return assignments;
+    }
+    async function assignPromptsAndMoveToAssign() {
+      const assignments = buildAssignments(roomState);
+      const roundKey = currentRoundKey(roomState);
+      const updates = { phase: "assign", [`assignments/${roundKey}`]: assignments };
+      getPlayersArray(roomState).forEach(player => {
+        updates[`players/${player.id}/ready`] = false;
+        updates[`players/${player.id}/readyForRecord`] = false;
+      });
+      await getRoomRef().update(updates);
+      playSparkles();
+    }
+    async function moveToCountdown() {
+      const updates = { phase: "countdown" };
+      getPlayersArray(roomState).forEach(player => {
+        updates[`players/${player.id}/ready`] = false;
+      });
+      await getRoomRef().update(updates);
+    }
+    async function moveToPresentation() {
+      const roundKey = currentRoundKey(roomState);
+      const submissions = roomState?.submissions?.[roundKey] || {};
+      const orderedIds = shuffle(Object.keys(submissions));
+      await getRoomRef().update({
+        phase: "present",
+        [`presentation/${roundKey}`]: { order: orderedIds, index: 0, startedAt: Date.now() }
+      });
+      playSparkles();
+    }
+    async function nextPresentedClip() {
+      if (!roomState || roomState.phase !== "present" || !isHost(roomState)) return;
+      const roundKey = currentRoundKey(roomState);
+      const presentation = roomState?.presentation?.[roundKey];
+      if (!presentation) return;
+      const nextIndex = (presentation.index || 0) + 1;
+      const total = presentation.order?.length || 0;
+      if (nextIndex >= total) await getRoomRef().update({ phase: "vote" });
+      else {
+        await getRoomRef().update({
+          [`presentation/${roundKey}/index`]: nextIndex,
+          [`presentation/${roundKey}/startedAt`]: Date.now()
+        });
+      }
+    }
+    async function moveToResults() {
+      const roomSnap = await getRoomRef().get();
+      const room = roomSnap.val();
+      if (!room) return;
+      const roundKey = currentRoundKey(room);
+      if (room?.scoredRounds?.[roundKey]) {
+        if (room.phase !== "results") await getRoomRef().update({ phase: "results" });
+        return;
+      }
+      const submissions = room?.submissions?.[roundKey] || {};
+      const votes = room?.votes?.[roundKey] || {};
+      const voteCounts = {};
+      const updates = { phase: "results", [`scoredRounds/${roundKey}`]: true };
+      Object.values(votes).forEach(subId => {
+        voteCounts[subId] = (voteCounts[subId] || 0) + 1;
+      });
+      Object.entries(submissions).forEach(([subId, sub]) => {
+        const gained = (voteCounts[subId] || 0) * POINTS_PER_VOTE;
+        const currentScore = room.players?.[sub.playerId]?.score || 0;
+        updates[`players/${sub.playerId}/score`] = currentScore + gained;
+      });
+      await getRoomRef().update(updates);
+      playSparkles();
+    }
+    async function nextRound() {
+      if (!roomState || !isHost(roomState)) return;
+      const next = (roomState.round || 1) + 1;
+      if (next > TOTAL_ROUNDS) {
+        await getRoomRef().update({ phase: "final" });
+        return;
+      }
+      const updates = { round: next, phase: "submit" };
+      getPlayersArray(roomState).forEach(player => {
+        updates[`players/${player.id}/ready`] = false;
+        updates[`players/${player.id}/submittedIdeas`] = false;
+        updates[`players/${player.id}/readyForRecord`] = false;
+      });
+      await getRoomRef().update(updates);
+      playSparkles();
+    }
+    function buildChainAssignments(room, turn) {
+      const players = getPlayersArray(room);
+      const ids = players.map(p => p.id);
+      const assignments = {};
+      ids.forEach((playerIdValue, index) => {
+        assignments[playerIdValue] = ids[(index + turn) % ids.length];
+      });
+      return assignments;
+    }
+    async function startChainTurns() {
+      const roundKey = currentRoundKey(roomState);
+      const players = getPlayersArray(roomState);
+      const chains = {};
+      players.forEach(player => {
+        const initialStep = roomState?.chains?.[roundKey]?.[player.id]?.steps?.[0];
+        chains[player.id] = {
+          originPlayerId: player.id,
+          steps: {
+            0: {
+              type: "text",
+              text: initialStep?.text || "",
+              promptParts: initialStep?.promptParts || null,
+              playerId: player.id,
+              createdAt: Date.now()
+            }
+          }
+        };
+      });
+      const assignments = buildChainAssignments(roomState, 1);
+      const updates = {
+        phase: "chainTurn",
+        chainTurn: 1,
+        [`chains/${roundKey}`]: chains,
+        [`chainAssignments/${roundKey}`]: assignments
+      };
+      players.forEach(player => {
+        updates[`players/${player.id}/ready`] = false;
+        updates[`players/${player.id}/chainTurnDone`] = 0;
+      });
+      await getRoomRef().update(updates);
+      playSparkles();
+    }
+    async function advanceChainTurn(room) {
+      const players = getPlayersArray(room);
+      const nextTurn = (room.chainTurn || 0) + 1;
+      if (nextTurn >= players.length) {
+        const roundKey = currentRoundKey(room);
+        await getRoomRef().update({
+          phase: "chainReveal",
+          [`chainReveal/${roundKey}`]: {
+            order: shuffle(players.map(p => p.id)),
+            index: 0
+          }
+        });
+        playSparkles();
+        return;
+      }
+      const assignments = buildChainAssignments(room, nextTurn);
+      const updates = {
+        phase: "chainTurn",
+        chainTurn: nextTurn,
+        [`chainAssignments/${currentRoundKey(room)}`]: assignments
+      };
+      players.forEach(player => {
+        updates[`players/${player.id}/ready`] = false;
+        updates[`players/${player.id}/chainTurnDone`] = nextTurn - 1;
+      });
+      await getRoomRef().update(updates);
+      playSparkles();
+    }
+    async function submitChainText() {
+      const promptParts = {
+        character: sanitize(els.chainCharacterInput.value),
+        setting: sanitize(els.chainSettingInput.value),
+        action: sanitize(els.chainActionInput.value)
+      };
+      if (!promptParts.character || !promptParts.setting || !promptParts.action) {
+        els.chainTextStatus.textContent = "Fill out all 3 boxes first.";
+        return;
+      }
+      const text = buildPromptText(promptParts);
+      const roundKey = currentRoundKey(roomState);
+      const phase = roomState?.phase;
+      if (phase === "chainOpen") {
+        await getRoomRef().update({
+          [`chains/${roundKey}/${playerId}/originPlayerId`]: playerId,
+          [`chains/${roundKey}/${playerId}/steps/0`]: {
+            type: "text",
+            text,
+            promptParts,
+            playerId,
+            createdAt: Date.now()
+          },
+          [`players/${playerId}/ready`]: true
+        });
+        els.chainTextStatus.textContent = "Submitted.";
+      } else {
+        const chainId = getChainAssignments(roomState)?.[playerId];
+        const turn = roomState?.chainTurn || 0;
+        if (!chainId) return;
+        const chain = getChainMap(roomState)?.[chainId];
+        const latest = getLatestChainStep(chain);
+        const sourceParts = latest?.promptParts || getChainOriginalParts(chain) || {};
+        let gained = 0;
+        ["character", "setting", "action"].forEach((key) => {
+          if (normalizeGuessPart(promptParts[key]) === normalizeGuessPart(sourceParts[key])) {
+            gained += POINTS_PER_GUESS_PART;
+          }
+        });
+        const currentScore = roomState?.players?.[playerId]?.score || 0;
+        await getRoomRef().update({
+          [`chains/${roundKey}/${chainId}/steps/${turn}`]: {
+            type: "text",
+            text,
+            promptParts,
+            playerId,
+            createdAt: Date.now()
+          },
+          [`players/${playerId}/ready`]: true,
+          [`players/${playerId}/chainTurnDone`]: turn,
+          [`players/${playerId}/score`]: currentScore + gained
+        });
+        els.chainTextStatus.textContent = gained
+          ? `Submitted. You earned ${gained} points for correct guesses.`
+          : "Submitted. No matches this time.";
+      }
+      els.chainCharacterInput.value = "";
+      els.chainSettingInput.value = "";
+      els.chainActionInput.value = "";
+    }
+    async function playAgain() {
+      if (!roomState || !isHost(roomState)) return;
+      if (isStarfallGame(roomState)) {
+        const updates = {
+          gameKey: "starfall",
+          gameMode: "starfall",
+          phase: "lobby",
+          round: 1,
+          starfall: {
+            ship: { hull: 100, oxygen: 100, stability: 100, starDistance: 100, escapeProgress: 0 },
+            rounds: {}
+          }
+        };
+        getPlayersArray(roomState).forEach(player => {
+          updates[`players/${player.id}/score`] = 0;
+          updates[`players/${player.id}/ready`] = false;
+        });
+        await getRoomRef().update(updates);
+        playSparkles();
+        return;
+      }
+      const updates = {
+        round: 1,
+        phase: isChainMode(roomState) ? "chainOpen" : "submit",
+        ideas: {},
+        assignments: {},
+        submissions: {},
+        votes: {},
+        presentation: {},
+        scoredRounds: {},
+        chains: {},
+        chainAssignments: {},
+        chainReveal: {},
+        chainTurn: 0
+      };
+      getPlayersArray(roomState).forEach(player => {
+        updates[`players/${player.id}/score`] = 0;
+        updates[`players/${player.id}/ready`] = false;
+        updates[`players/${player.id}/submittedIdeas`] = false;
+        updates[`players/${player.id}/readyForRecord`] = false;
+        updates[`players/${player.id}/chainTurnDone`] = -1;
+      });
+      await getRoomRef().update(updates);
+      playSparkles();
+    }
+    async function castVote() {
+      if (!selectedVoteId) return;
+      const roundKey = currentRoundKey(roomState);
+      await getRoomRef().update({
+        [`votes/${roundKey}/${playerId}`]: selectedVoteId,
+        [`players/${playerId}/ready`]: true
+      });
+      els.castVoteBtn.disabled = true;
+    }
+    async function backToLobby() {
+      if (!roomState || !isHost(roomState)) return;
+      if (isStarfallGame(roomState)) {
+        const updates = {
+          phase: "lobby",
+          round: 1,
+          starfall: {
+            ship: { hull: 100, oxygen: 100, stability: 100, starDistance: 100, escapeProgress: 0 },
+            rounds: {}
+          }
+        };
+        getPlayersArray(roomState).forEach(player => {
+          updates[`players/${player.id}/score`] = 0;
+          updates[`players/${player.id}/ready`] = false;
+        });
+        await getRoomRef().update(updates);
+        return;
+      }
+      const updates = {
+        phase: "lobby",
+        round: 1,
+        chainTurn: 0,
+        ideas: {},
+        assignments: {},
+        submissions: {},
+        votes: {},
+        presentation: {},
+        scoredRounds: {},
+        chains: {},
+        chainAssignments: {},
+        chainReveal: {}
+      };
+      getPlayersArray(roomState).forEach(player => {
+        updates[`players/${player.id}/score`] = 0;
+        updates[`players/${player.id}/ready`] = false;
+        updates[`players/${player.id}/submittedIdeas`] = false;
+        updates[`players/${player.id}/readyForRecord`] = false;
+        updates[`players/${player.id}/chainTurnDone`] = -1;
+      });
+      await getRoomRef().update(updates);
+    }
+    async function nextRevealChain() {
+      if (!roomState || !isHost(roomState) || roomState.phase !== "chainReveal") return;
+      const roundKey = currentRoundKey(roomState);
+      const reveal = roomState?.chainReveal?.[roundKey];
+      const total = reveal?.order?.length || 0;
+      const nextIndex = (reveal?.index || 0) + 1;
+      if (nextIndex >= total) await getRoomRef().update({ phase: "final" });
+      else await getRoomRef().update({ [`chainReveal/${roundKey}/index`]: nextIndex });
+    }
+    async function maybeRunPhaseAutomation(room) {
+      if (!room || !isHost(room)) return;
+      const players = getPlayersArray(room);
+      const roundKey = currentRoundKey(room);
+      if (isStarfallGame(room)) {
+        if (room.phase === "starfallBriefing") {
+          const everyoneReady = players.length > 0 && players.every(p => p.ready);
+          if (everyoneReady) {
+            const updates = { phase: "starfallExecute" };
+            players.forEach(player => {
+              updates[`players/${player.id}/ready`] = false;
+            });
+            await getRoomRef().update(updates);
+          }
+          return;
+        }
+        if (room.phase === "starfallExecute") {
+          const roundData = getStarfallRound(room);
+          const everyoneSubmitted = players.length > 0 && players.every(p => !!roundData?.submissions?.[p.id]);
+          if (everyoneSubmitted) await resolveStarfallRound(room);
+          return;
+        }
+        return;
+      }
+      if (isChainMode(room)) {
+        if (room.phase === "chainOpen") {
+          const everyoneReady = players.length > 0 && players.every(p => p.ready);
+          if (everyoneReady) await startChainTurns();
+          return;
+        }
+        if (room.phase === "chainTurn") {
+          const everyoneReady = players.length > 0 && players.every(p => p.ready);
+          if (everyoneReady) await advanceChainTurn(room);
+        }
+        return;
+      }
+      if (room.phase === "submit") {
+        const everyoneSubmitted = players.length > 0 && players.every(p => p.submittedIdeas);
+        const enoughIdeas = Object.keys(room?.ideas?.[roundKey] || {}).length >= players.length;
+        if (everyoneSubmitted && enoughIdeas) await assignPromptsAndMoveToAssign();
+        return;
+      }
+      if (room.phase === "assign") {
+        const everyoneReady = players.length > 0 && players.every(p => p.readyForRecord);
+        if (everyoneReady) await moveToCountdown();
+        return;
+      }
+      if (room.phase === "countdown") {
+        if (!room._countdownStartedAt) await getRoomRef().update({ _countdownStartedAt: Date.now() });
+        startSharedCountdown(room);
+        return;
+      }
+      if (room.phase === "record") {
+        const subs = room?.submissions?.[roundKey] || {};
+        const everyoneSubmittedClip = players.length > 0 && players.every(p => !!subs[p.id]);
+        if (everyoneSubmittedClip) await moveToPresentation();
+        return;
+      }
+      if (room.phase === "vote") {
+        const votes = room?.votes?.[roundKey] || {};
+        const everyoneVoted = players.length > 0 && players.every(p => !!votes[p.id]);
+        if (everyoneVoted) await moveToResults();
+      }
+    }
+    function startSharedCountdown(room) {
+      if (countdownRunning) return;
+      countdownRunning = true;
+      const startAt = room._countdownStartedAt || Date.now();
+      const length = 3;
+      clearInterval(countdownTimer);
+      countdownTimer = setInterval(async () => {
+        const elapsed = Math.floor((Date.now() - startAt) / 1000);
+        const left = Math.max(0, length - elapsed);
+        els.countdownText.textContent = String(left || "GO!");
+        if (left <= 0) {
+          clearInterval(countdownTimer);
+          countdownRunning = false;
+          if (isHost(roomState) && roomState?.phase === "countdown") {
+            await getRoomRef().update({ phase: "record", _countdownStartedAt: null });
+          }
+        }
+      }, 120);
+    }
+    async function ensureMic() {
+      if (mediaStream) return mediaStream;
+      mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      return mediaStream;
+    }
+    function stopMediaTracks() {
+      if (mediaStream) {
+        mediaStream.getTracks().forEach(track => track.stop());
+        mediaStream = null;
+      }
+    }
+    function stopAllTimers() {
+      clearInterval(recordTimer);
+      clearInterval(countdownTimer);
+      countdownRunning = false;
+      recordingStartedForRoundKey = null;
+    }
+    function dataURLFromBlob(blob) {
+      return new Promise(resolve => {
+        const reader = new FileReader();
+        reader.onloadend = () => resolve(reader.result);
+        reader.readAsDataURL(blob);
+      });
+    }
+    async function startRecordingForCurrentRound() {
+      const roundKey = currentRoundKey(roomState);
+      if (mediaRecorder && mediaRecorder.state === "recording") return;
+      if (recordingStartedForRoundKey === roundKey && window.tempRecording) return;
+      recordingStartedForRoundKey = roundKey;
+      try {
+        const stream = await ensureMic();
+        recordedChunks = [];
+        els.recordStatus.textContent = "";
+        els.recordingPreview.classList.add("hidden");
+        els.recordingPreview.removeAttribute("src");
+        mediaRecorder = new MediaRecorder(stream);
+        mediaRecorder.ondataavailable = (event) => {
+          if (event.data && event.data.size > 0) recordedChunks.push(event.data);
+        };
+        mediaRecorder.onstop = async () => {
+          const blob = new Blob(recordedChunks, { type: "audio/webm" });
+          const dataUrl = await dataURLFromBlob(blob);
+          els.recordingPreview.src = dataUrl;
+          els.recordingPreview.classList.remove("hidden");
+          window.tempRecording = dataUrl;
+          els.recordStatus.textContent = "Preview your recording, then submit or reset.";
+        };
+        mediaRecorder.start();
+        let seconds = roomState?.roundSeconds || ROUND_SECONDS;
+        els.recordSeconds.textContent = seconds;
+        clearInterval(recordTimer);
+        recordTimer = setInterval(() => {
+          seconds--;
+          els.recordSeconds.textContent = Math.max(0, seconds);
+          if (seconds <= 0) stopRecordingEarly();
+        }, 1000);
+      } catch (err) {
+        console.error(err);
+        els.recordStatus.textContent = "Could not access microphone. Make sure mic permissions are enabled.";
+      }
+    }
+    function stopRecordingEarly() {
+      clearInterval(recordTimer);
+      if (mediaRecorder && mediaRecorder.state !== "inactive") mediaRecorder.stop();
+    }
+    async function submitCurrentRecording() {
+      if (!window.tempRecording || !roomState) return;
+      const roundKey = currentRoundKey(roomState);
+      if (isChainMode(roomState)) {
+        const turn = roomState?.chainTurn || 0;
+        const chainId = getChainAssignments(roomState)?.[playerId];
+        const chain = chainId ? getChainMap(roomState)?.[chainId] : null;
+        const latest = getLatestChainStep(chain);
+        await getRoomRef().update({
+          [`chains/${roundKey}/${chainId}/steps/${turn}`]: {
+            type: "audio",
+            audioDataUrl: window.tempRecording,
+            playerId,
+            sourceText: latest?.text || "",
+            promptParts: latest?.promptParts || null,
+            createdAt: Date.now()
+          },
+          [`players/${playerId}/ready`]: true,
+          [`players/${playerId}/chainTurnDone`]: turn
+        });
+        els.recordStatus.textContent = "Impression submitted.";
+      } else {
+        const assignment = roomState?.assignments?.[roundKey]?.[playerId];
+        const prompt = assignment ? `${assignment.character} ${assignment.setting} ${assignment.action}.` : "Unknown prompt";
+        await getRoomRef().update({
+          [`submissions/${roundKey}/${playerId}`]: {
+            id: playerId,
+            playerId,
+            prompt,
+            audioDataUrl: window.tempRecording,
+            createdAt: Date.now()
+          },
+          [`players/${playerId}/ready`]: true
+        });
+        els.recordStatus.textContent = "Recording submitted.";
+      }
+      window.tempRecording = null;
+    }
+    function maybeInjectChainAudioPreview(room) {
+      if (!isChainMode(room) || room?.phase !== "chainTurn" || getChainTurnType(room) !== "text") return;
+      const chain = getAssignedChain(room);
+      const latest = getLatestChainStep(chain);
+      if (!latest?.audioDataUrl) return;
+      if (!els.chainWritePromptText.dataset.audioAttached || els.chainWritePromptText.dataset.audioAttached !== latest.audioDataUrl) {
+        els.chainWritePromptText.innerHTML = "";
+        const label = document.createElement("div");
+        label.textContent = "Listen to this impression and guess the character, setting, and action.";
+        const audio = document.createElement("audio");
+        audio.controls = true;
+        audio.src = latest.audioDataUrl;
+        audio.style.width = "100%";
+        els.chainWritePromptText.appendChild(label);
+        els.chainWritePromptText.appendChild(audio);
+        els.chainWritePromptText.dataset.audioAttached = latest.audioDataUrl;
+      }
+    }
+    function handlePhaseSideEffects(room) {
+      const phase = room?.phase;
+      if (phase !== lastObservedPhase) {
+        if (phase !== "record") {
+          clearInterval(recordTimer);
+          recordingStartedForRoundKey = null;
+        }
+        if (phase !== "countdown") {
+          clearInterval(countdownTimer);
+          countdownRunning = false;
+        }
+        if (phase !== "present") {
+          lastPresentedKey = "";
+          els.presentAudio.pause();
+          els.presentAudio.removeAttribute("src");
+          els.nextPromptBtn.classList.add("hidden");
+        }
+        if (phase !== "chainReveal") {
+          lastRevealKey = "";
+        }
+        if (phase !== "chainTurn" || getChainTurnType(room) !== "text") {
+          els.chainWritePromptText.dataset.audioAttached = "";
+        }
+        lastObservedPhase = phase;
+      }
+    }
+    async function tryRestoreRoom() {
+      if (configMissing) return;
+      const savedRoom = localStorage.getItem("seeAndSayRoomCode");
+      const savedName = localStorage.getItem("seeAndSayPlayerName");
+      if (savedName) els.playerName.value = savedName;
+      if (!savedRoom || !savedName) return;
+      const snap = await db.ref(`rooms/${savedRoom}`).get();
+      if (!snap.exists()) {
+        localStorage.removeItem("seeAndSayRoomCode");
+        return;
+      }
+      const restoredGame = snap.val()?.gameKey || "impromptu";
+      roomCode = savedRoom;
+      els.roomCodeInput.value = savedRoom;
+      els.modeSelect.value = snap.val()?.gameMode === "chain" ? "chain" : "classic";
+      selectLauncherGame(restoredGame);
+      await db.ref(`rooms/${savedRoom}/players/${playerId}`).update({
+        name: savedName,
+        score: snap.val()?.players?.[playerId]?.score || 0,
+        ready: false,
+        submittedIdeas: snap.val()?.players?.[playerId]?.submittedIdeas || false,
+        readyForRecord: snap.val()?.players?.[playerId]?.readyForRecord || false,
+        chainTurnDone: snap.val()?.players?.[playerId]?.chainTurnDone ?? -1,
+        joinedAt: snap.val()?.players?.[playerId]?.joinedAt || firebase.database.ServerValue.TIMESTAMP
+      });
+      afterJoinRoom();
+    }
+    function bootMissingConfigMode() {
+      if (!configMissing) return;
+      ["createRoomBtn", "joinRoomBtn", "startGameBtn", "submitIdeasBtn", "readyToRecordBtn", "castVoteBtn", "nextRoundBtn", "playAgainBtn", "nextPromptBtn", "submitChainTextBtn", "submitRecordingBtn", "nextRevealBtn", "starfallReadyBtn", "submitStarfallBtn", "nextStarfallRoundBtn"]        .forEach(id => { if (els[id]) els[id].disabled = true; });
+      els.lobbyBlurb.innerHTML = "Firebase config is missing. Paste your Firebase keys in the code first, then refresh.";
+    }
+    document.querySelectorAll(".game-bubble").forEach((button) => {
+      button.addEventListener("click", () => selectLauncherGame(button.dataset.game));
+    });
+    els.backToMenuBtn.addEventListener("click", showGameMenu);
+    els.createRoomBtn.addEventListener("click", createRoom);
+    els.joinRoomBtn.addEventListener("click", joinRoom);
+    els.leaveRoomBtn.addEventListener("click", leaveRoom);
+    els.startGameBtn.addEventListener("click", startGame);
+    els.submitIdeasBtn.addEventListener("click", submitIdeas);
+    els.readyToRecordBtn.addEventListener("click", readyToRecord);
+    els.startRecordBtn.addEventListener("click", startRecordingForCurrentRound);
+    els.stopRecordBtn.addEventListener("click", stopRecordingEarly);
+    els.submitRecordingBtn.addEventListener("click", submitCurrentRecording);
+    els.submitChainTextBtn.addEventListener("click", submitChainText);
+    els.castVoteBtn.addEventListener("click", castVote);
+    els.nextRoundBtn.addEventListener("click", nextRound);
+    els.playAgainBtn.addEventListener("click", playAgain);
+    els.backToLobbyBtn.addEventListener("click", backToLobby);
+    els.nextPromptBtn.addEventListener("click", nextPresentedClip);
+    els.nextRevealBtn.addEventListener("click", nextRevealChain);
+    els.resetRecordingBtn.addEventListener("click", () => {
+      if (mediaRecorder && mediaRecorder.state !== "inactive") mediaRecorder.stop();
+      clearInterval(recordTimer);
+      recordedChunks = [];
+      window.tempRecording = null;
+      recordingStartedForRoundKey = null;
+      els.recordSeconds.textContent = roomState?.roundSeconds || ROUND_SECONDS;
+      els.recordingPreview.pause();
+      els.recordingPreview.classList.add("hidden");
+      els.recordingPreview.removeAttribute("src");
+      els.recordingPreview.load();
+      els.recordStatus.textContent = "Recording cleared. Record again.";
+    });
+    els.copyCodeBtn.addEventListener("click", async () => {
+      if (!roomCode) return;
+      try {
+        await navigator.clipboard.writeText(roomCode);
+        els.copyCodeBtn.textContent = "Copied!";
+        setTimeout(() => els.copyCodeBtn.textContent = "Copy Code", 1200);
+      } catch {
+        alert(`Room code: ${roomCode}`);
+      }
+    });
+    els.playerName.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        if (sanitize(els.roomCodeInput.value)) joinRoom();
+        else createRoom();
+      }
+    });
+    els.roomCodeInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") joinRoom();
+    });
+    els.playerName.addEventListener("input", () => {
+      localStorage.setItem("seeAndSayPlayerName", sanitize(els.playerName.value));
+    });
+    els.modeSelect.addEventListener("change", () => {
+      setModeChip(els.modeSelect.value);
+    });
+    els.roomModeSelect.addEventListener("change", async () => {
+      if (!roomState || !isHost(roomState) || roomState.phase !== "lobby") return;
+      await getRoomRef().update({ gameMode: els.roomModeSelect.value });
+    });
+    els.characterInput.addEventListener("input", updateSubmitPreview);
+    els.settingInput.addEventListener("input", updateSubmitPreview);
+    els.actionInput.addEventListener("input", updateSubmitPreview);
+    window.addEventListener("beforeunload", () => {
+      stopAllTimers();
+      stopMediaTracks();
+    });
+    updateSubmitPreview();
+    showGameMenu();
+    bootMissingConfigMode();
+    tryRestoreRoom();
+  </script>
+</body>
+</html>
